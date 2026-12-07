@@ -1,11 +1,27 @@
-
-from typing import Any, List
+from .type import (
+    REQUIRED_TYPES,
+    CurrencyAmount,
+    NotRequiredText,
+    PhoneNumberText,
+    RequiredText,
+    RequiredStateAcronym,
+)
+from cashd_core import const, backup, prefs
+from collections.abc import Generator
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, List, Self
 from sqlalchemy import (
     Column,
+    Date,
+    DateTime,
     Engine,
     ForeignKey,
     Integer,
+    insert,
     select,
+    update,
+    delete,
     func,
 )
 from sqlalchemy.orm import (
@@ -16,7 +32,7 @@ from sqlalchemy.orm import (
 )
 
 
-class dec_base(DeclarativeBase):
+class DecBase(DeclarativeBase):
     Id = Column("Id", Integer, primary_key=True)
 
     @staticmethod
@@ -37,34 +53,32 @@ class dec_base(DeclarativeBase):
     @property
     def data(self) -> dict[str, Any]:
         return {
-            colname: getattr(self, colname, None)
-            for colname in self.__table__.c.keys()
-            if colname != "Id"
+            str(colname): getattr(self, str(colname), None)
+            for colname in self.__table__.c
+            if str(colname) != "Id"
         }
 
     @property
-    def display_names(self) -> dict[str, Any]:
+    def display_names(self) -> dict[str, str]:
         return {
-            colname: self._display_name(colname)
-            for colname in self.__table__.c.keys()
-            if colname != "Id"
+            str(colname): self._display_name(str(colname))
+            for colname in self.__table__.c
+            if str(colname) != "Id"
         }
 
     @property
     def types(self) -> dict[str, Any]:
         return {
-            colname: type(self.__table__.c[colname].type)
-            for colname in self.__table__.c.keys()
-            if colname != "Id"
+            str(colname): type(self.__table__.c[str(colname)].type)
+            for colname in self.__table__.c
+            if str(colname) != "Id"
         }
 
     @property
-    def required_fieldnames(self) -> List[str]:
+    def required_fieldnames(self) -> list[str]:
         """Names of every required fields in this table."""
         return [
-            colname
-            for colname in self.data.keys()
-            if self.types[colname] in REQUIRED_TYPES
+            colname for colname in self.data if self.types[colname] in REQUIRED_TYPES
         ]
 
     def required_fields_are_filled(self) -> bool:
@@ -87,9 +101,7 @@ class dec_base(DeclarativeBase):
         with Session(bind=engine) as ses:
             res = ses.execute(stmt).first()
             if res is None:
-                raise ValueError(
-                    f"{row_id=} not present in '{self.__tablename__}.Id'."
-                )
+                raise ValueError(f"{row_id=} not present in '{self.__tablename__}.Id'.")
             row = res[0]
             for col in self.__table__.columns:
                 value = getattr(row, col.name, None)
@@ -98,7 +110,7 @@ class dec_base(DeclarativeBase):
     def clear(self):
         """Returns all dataclass fields to their defaults, and `Id=None`."""
         self.Id = None
-        for name in self.data.keys():
+        for name in self.data:
             default_value = self.__table__.c[name].default
             setattr(self, name, default_value)
 
@@ -108,7 +120,7 @@ class dec_base(DeclarativeBase):
         for name, value in tbl_obj.data.items():
             setattr(self, name, value)
 
-    def update(self, engine: Engine = DB_ENGINE):
+    def update(self, engine: Engine):
         """If `self.Id` is defined, validates and updates the corresponding row in the
         database with it's own values.
 
@@ -123,7 +135,7 @@ class dec_base(DeclarativeBase):
             ses.commit()
         self.read(row_id=self.Id, engine=engine)
 
-    def write(self, engine: Engine = DB_ENGINE):
+    def write(self, engine: Engine):
         """Validates and adds a new row in the database with it's own data."""
         cls = type(self)
         with Session(bind=engine) as ses:
@@ -131,7 +143,7 @@ class dec_base(DeclarativeBase):
             ses.execute(stmt)
             ses.commit()
 
-    def delete(self, engine: Engine = DB_ENGINE):
+    def delete(self, engine: Engine):
         """If `self.Id` is present in the database, attempts to delete it.
 
         :raises AttributeError: If `self.Id` is None or not defined.
@@ -145,9 +157,9 @@ class dec_base(DeclarativeBase):
             ses.commit()
 
 
-class tbl_clientes(dec_base):
+class Customer(DecBase):
     __tablename__ = "clientes"
-    SaldoTransacoes: Mapped[List["tbl_transacoes"]] = relationship()
+    SaldoTransacoes: Mapped[List["Transaction"]] = relationship()
 
     PrimeiroNome = Column("PrimeiroNome", RequiredText, nullable=False)
     Sobrenome = Column("Sobrenome", RequiredText, nullable=False)
@@ -160,18 +172,17 @@ class tbl_clientes(dec_base):
     Cidade = Column("Cidade", RequiredText, nullable=False)
     Estado = Column("Estado", RequiredStateAcronym, nullable=False)
 
-    @property
-    def Transacs(self) -> List[Dict]:
+    def get_transactions(self, engine: Engine) -> Generator[dict]:
         """List with selected customer's transactions, most recent first."""
         customer_id = getattr(self, "Id", None)
         if not customer_id:
             return []
         stmt = (
-            select(tbl_transacoes.Id, tbl_transacoes.DataTransac, tbl_transacoes.Valor)
-            .where(tbl_transacoes.IdCliente == customer_id)
-            .order_by(tbl_transacoes.Id.desc())
+            select(Transaction.Id, Transaction.DataTransac, Transaction.Valor)
+            .where(Transaction.IdCliente == customer_id)
+            .order_by(Transaction.Id.desc())
         )
-        with Session(DB_ENGINE) as ses:
+        with Session(engine) as ses:
             res = ses.execute(stmt).all()
             return (
                 {
@@ -182,8 +193,7 @@ class tbl_clientes(dec_base):
                 for r in res
             )
 
-    @property
-    def NomeCompleto(self):
+    def get_fullname(self) -> str:
         if (self.PrimeiroNome is None) or (self.Sobrenome is None):
             return const.NA_VALUE
         nome_completo = f"{self.PrimeiroNome} {self.Sobrenome}"
@@ -191,8 +201,7 @@ class tbl_clientes(dec_base):
             nome_completo = nome_completo + f" ({self.Apelido})"
         return nome_completo.title()
 
-    @property
-    def Local(self):
+    def get_place(self) -> str:
         if self.Id is None:
             return const.NA_VALUE
         local = f"{self.Cidade}/{self.Estado}"
@@ -202,15 +211,14 @@ class tbl_clientes(dec_base):
             local = f"{self.Endereco} - {local}"
         return local
 
-    @property
-    def Saldo(self):
+    def get_balance(self, engine: Engine) -> str:
         customer_id = getattr(self, "Id", None)
         if customer_id is None:
             return const.NA_VALUE
-        stmt = select(func.sum(tbl_transacoes.Valor)).where(
-            tbl_transacoes.IdCliente == self.Id
+        stmt = select(func.sum(Transaction.Valor)).where(
+            Transaction.IdCliente == self.Id
         )
-        with Session(DB_ENGINE) as ses:
+        with Session(engine) as ses:
             value = ses.execute(stmt).scalar_one()
             if value is None:
                 return "0,00"
@@ -235,20 +243,20 @@ class tbl_clientes(dec_base):
                 return name
 
     def __repr__(self):
-        Id, NomeCompleto = self.Id, self.NomeCompleto
+        Id, NomeCompleto = self.Id, self.get_fullname()
         return f"<cashd customer {Id=}, {NomeCompleto=}>"
 
 
-class tbl_transacoes(dec_base):
+class Transaction(DecBase):
     __tablename__ = "transacoes"
-    NomeCliente: Mapped["tbl_clientes"] = relationship(back_populates="SaldoTransacoes")
+    NomeCliente: Mapped["Customer"] = relationship(back_populates="SaldoTransacoes")
 
-    IdCliente: Mapped[int] = Column("IdCliente", ForeignKey("clientes.Id"))
-    CarimboTempo: Mapped[datetime] = Column(DateTime(timezone=True))
+    IdCliente = Column("IdCliente", Integer, ForeignKey("clientes.Id"))
+    CarimboTempo = Column(DateTime(timezone=True))
     DataTransac = Column("DataTransac", Date)
     Valor = Column("Valor", CurrencyAmount)  # valor em centavos
 
-    def write(self, engine: Engine = DB_ENGINE):
+    def write(self, engine: Engine):
         super().write(engine)
         if not prefs.BackupOnTransaction.get():
             return
@@ -270,12 +278,10 @@ class tbl_transacoes(dec_base):
         return f"<cashd transaction {Id=}, {IdCliente}, {DataTransac=}, {Valor=}>"
 
 
-def get_default_customer() -> tbl_clientes:
+def get_default_customer() -> Customer:
     """Returns a customer filled with all current default values."""
-    customer = tbl_clientes()
+    customer = Customer()
     customer.Telefone = f"({prefs.settings.area_code_number}) 90000-0000"
     customer.Cidade = prefs.settings.default_city
     customer.Estado = prefs.settings.default_state
     return customer
-
-
