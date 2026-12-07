@@ -21,4 +21,5 @@ class DB:
             }
         self.engine = create_engine(url, **options)
 
-    def add_customer(self)
+    def add_customer(self):
+        pass

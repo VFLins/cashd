@@ -1,3 +1,8 @@
+
+from decimal import Decimal
+import phonenumbers
+
+
 def fmt_text(inp: str | None, required: bool = False) -> str:
     """Coerces input into a title cased string.
 
