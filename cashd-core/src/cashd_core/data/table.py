@@ -1,16 +1,7 @@
-from .type import (
-    REQUIRED_TYPES,
-    CurrencyAmount,
-    NotRequiredText,
-    PhoneNumberText,
-    RequiredText,
-    RequiredStateAcronym,
-)
-from cashd_core import const, backup, prefs
 from collections.abc import Generator
-from datetime import datetime
 from decimal import Decimal
 from typing import Any, List, Self
+
 from sqlalchemy import (
     Column,
     Date,
@@ -18,17 +9,28 @@ from sqlalchemy import (
     Engine,
     ForeignKey,
     Integer,
+    delete,
+    func,
     insert,
     select,
     update,
-    delete,
-    func,
 )
 from sqlalchemy.orm import (
-    Mapped,
     DeclarativeBase,
-    relationship,
+    Mapped,
     Session,
+    relationship,
+)
+
+from cashd_core import backup, const, prefs
+
+from .type import (
+    REQUIRED_TYPES,
+    CurrencyAmount,
+    NotRequiredText,
+    PhoneNumberText,
+    RequiredStateAcronym,
+    RequiredText,
 )
 
 
@@ -176,7 +178,7 @@ class Customer(DecBase):
         """List with selected customer's transactions, most recent first."""
         customer_id = getattr(self, "Id", None)
         if not customer_id:
-            return []
+            return (nil for nil in [])
         stmt = (
             select(Transaction.Id, Transaction.DataTransac, Transaction.Valor)
             .where(Transaction.IdCliente == customer_id)

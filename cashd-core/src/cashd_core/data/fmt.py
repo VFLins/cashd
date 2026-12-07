@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+
 import phonenumbers
 
 
@@ -32,7 +33,7 @@ def fmt_phonenumber(inp: str) -> str:
         raise ValueError("Número de telefone inválido")
 
 
-def fmt_currency(inp: Any) -> int:
+def fmt_currency(inp: str | float ) -> int:
     """Coerces input into a non-zero integer value used to store currency in db.
 
     :param inp: Input value
