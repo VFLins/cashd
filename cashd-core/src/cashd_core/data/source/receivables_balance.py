@@ -1,4 +1,3 @@
-
 from typing import Literal
 
 from sqlalchemy import Engine, case, func, select

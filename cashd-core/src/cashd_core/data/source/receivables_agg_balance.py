@@ -1,4 +1,3 @@
-
 from typing import Literal
 
 from sqlalchemy import Engine, case, func, select
@@ -9,9 +8,7 @@ from .base import _DataSource, query_currency
 
 
 class AggregatedAmountSource(_DataSource):
-    sums_col = coalesce(
-        func.sum(case((Transaction.Valor > 0, Transaction.Valor))), 0
-    )
+    sums_col = coalesce(func.sum(case((Transaction.Valor > 0, Transaction.Valor))), 0)
     deductions_col = coalesce(
         func.sum(case((Transaction.Valor < 0, Transaction.Valor))), 0
     )

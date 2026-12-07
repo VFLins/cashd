@@ -1,4 +1,3 @@
-
 from sqlalchemy import Engine, func, select
 
 from ..table import Customer, Transaction
