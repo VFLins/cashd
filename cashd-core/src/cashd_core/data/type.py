@@ -1,5 +1,3 @@
-
-
 class RequiredText(types.TypeDecorator):
     impl = String
     cache_ok = True
@@ -57,5 +55,3 @@ class CurrencyAmount(types.TypeDecorator):
 
 
 REQUIRED_TYPES = [RequiredStateAcronym, RequiredText, PhoneNumberText]
-
-

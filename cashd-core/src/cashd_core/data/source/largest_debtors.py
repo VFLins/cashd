@@ -1,4 +1,3 @@
-
 from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
 from ..table import tbl_transacoes, tbl_clientes
 from sqlalchemy import Engine, select
@@ -30,4 +29,3 @@ class LargestDebtorsSource(_DataSource):
             search_colnames=[],
             engine=engine,
         )
-

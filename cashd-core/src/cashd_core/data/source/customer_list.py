@@ -1,6 +1,7 @@
-
 from .base import (
-    _DataSource, FORMATTED_FULL_CUSTOMER_NAME, FORMATTED_FULL_CUSTOMER_LOCATION
+    _DataSource,
+    FORMATTED_FULL_CUSTOMER_NAME,
+    FORMATTED_FULL_CUSTOMER_LOCATION,
 )
 from ..table import tbl_clientes
 from sqlalchemy import Engine, select
@@ -28,4 +29,3 @@ class CustomerListSource(_DataSource):
             search_colnames=["Name", "Place"],
             engine=engine,
         )
-

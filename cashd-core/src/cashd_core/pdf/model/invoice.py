@@ -40,7 +40,12 @@ class _Document:
         now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
 
         # Cashd
-        self.buffer.append(Paragraph(f"<img src={IMG_LOGO_SPACED_TRB} width='28' height='28' valign='middle'/><b>Cashd</b>", s.L_BRAND))
+        self.buffer.append(
+            Paragraph(
+                f"<img src={IMG_LOGO_SPACED_TRB} width='28' height='28' valign='middle'/><b>Cashd</b>",
+                s.L_BRAND,
+            )
+        )
         self.buffer.append(Spacer(1, 6 * mm))
         # Store info
         company_name = prefs.CompanyName.get()

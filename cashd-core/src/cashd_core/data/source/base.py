@@ -1,4 +1,3 @@
-
 from ..table import tbl_transacoes, tbl_clientes
 from cashd_core import prefs
 from typing import Literal, Sequence
@@ -296,5 +295,3 @@ class _DataSource:
     def search_text(self, value: str):
         if self.is_searchable():
             self._fetch_metadata(search_text=value)
-
-

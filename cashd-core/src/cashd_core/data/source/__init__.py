@@ -1,8 +1,6 @@
-
 from .customer_list import CustomerListSource
 from .inactive_customers import InactiveCustomersSource
 from .largest_debtors import LargestDebtorsSource
 from .last_transactions import LastTransactionsSource
 from .receivables_agg_balance import ReceivablesAggBalanceSource
 from .receivables_balance import ReceivablesBalanceSource
-

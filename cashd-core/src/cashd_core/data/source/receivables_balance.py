@@ -1,4 +1,3 @@
-
 from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
 from ..table import tbl_clientes, tbl_transacoes
 from sqlalchemy import Engine, select, func, case
@@ -58,5 +57,3 @@ class ReceivablesBalanceSource(_DataSource):
             .group_by(date_col)
             .order_by(date_col.desc())
         )
-
-
