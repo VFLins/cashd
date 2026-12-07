@@ -1,10 +1,11 @@
-from .base import (
-    _DataSource,
-    FORMATTED_FULL_CUSTOMER_NAME,
-    FORMATTED_FULL_CUSTOMER_LOCATION,
-)
-from ..table import tbl_clientes
 from sqlalchemy import Engine, select
+
+from ..table import Customer
+from .base import (
+    FORMATTED_FULL_CUSTOMER_LOCATION,
+    FORMATTED_FULL_CUSTOMER_NAME,
+    _DataSource,
+)
 
 
 class CustomerListSource(_DataSource):
@@ -18,7 +19,7 @@ class CustomerListSource(_DataSource):
           :Place: Customer full location info
         """
         select_stmt = select(
-            tbl_clientes.Id.label("Id"),
+            Customer.Id.label("Id"),
             FORMATTED_FULL_CUSTOMER_NAME.label("Name"),
             FORMATTED_FULL_CUSTOMER_LOCATION.label("Place"),
         )

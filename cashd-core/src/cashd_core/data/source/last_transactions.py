@@ -1,6 +1,8 @@
-from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
-from ..table import tbl_transacoes, tbl_clientes
+
 from sqlalchemy import Engine, select
+
+from ..table import Customer, Transaction
+from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
 
 class LastTransactionsSource(_DataSource):
@@ -14,12 +16,12 @@ class LastTransactionsSource(_DataSource):
         """
         select_stmt = (
             select(
-                tbl_transacoes.DataTransac.label("Data"),
+                Transaction.DataTransac.label("Data"),
                 FORMATTED_FULL_CUSTOMER_NAME.label("Nome"),
-                query_currency(tbl_transacoes.Valor, label="Valor"),
+                query_currency(Transaction.Valor, label="Valor"),
             )
-            .join(tbl_clientes, tbl_transacoes.IdCliente == tbl_clientes.Id)
-            .order_by(tbl_transacoes.Id.desc())
+            .join(Customer, Transaction.IdCliente == Customer.Id)
+            .order_by(Transaction.Id.desc())
         )
         super().__init__(
             select_stmt,

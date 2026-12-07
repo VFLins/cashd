@@ -1,13 +1,16 @@
-from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
-from ..table import tbl_clientes, tbl_transacoes
-from sqlalchemy import Engine, select, func, case
+
 from typing import Literal
+
+from sqlalchemy import Engine, case, func, select
+
+from ..table import Transaction
+from .base import _DataSource, query_currency
 
 
 class ReceivablesBalanceSource(_DataSource):
-    sums_col = func.sum(case((tbl_transacoes.Valor > 0, tbl_transacoes.Valor)))
-    deductions_col = func.sum(case((tbl_transacoes.Valor < 0, tbl_transacoes.Valor)))
-    balance_col = func.sum(tbl_transacoes.Valor)
+    sums_col = func.sum(case((Transaction.Valor > 0, Transaction.Valor)))
+    deductions_col = func.sum(case((Transaction.Valor < 0, Transaction.Valor)))
+    balance_col = func.sum(Transaction.Valor)
 
     def __init__(self, engine: Engine):
         """Provider of a summary of payments and purchases by time interval. This is
@@ -21,7 +24,7 @@ class ReceivablesBalanceSource(_DataSource):
           :Balance: Sums + (-Deductions).
         """
         # initial date frequency is monthlhy
-        date_col = func.strftime("%Y-%m", tbl_transacoes.DataTransac).label("Date")
+        date_col = func.strftime("%Y-%m", Transaction.DataTransac).label("Date")
         select_stmt = (
             select(
                 date_col,
@@ -46,7 +49,7 @@ class ReceivablesBalanceSource(_DataSource):
             date_format = "%Y-%W"
         if date_freq == "d":
             date_format = "%Y-%m-%d"
-        date_col = func.strftime(date_format, tbl_transacoes.DataTransac).label("Date")
+        date_col = func.strftime(date_format, Transaction.DataTransac).label("Date")
         self.SELECT_STMT = (
             select(
                 date_col,

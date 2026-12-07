@@ -1,19 +1,22 @@
-from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
-from ..table import tbl_clientes, tbl_transacoes
-from sqlalchemy import Engine, select, func, case
-from sqlalchemy.sql.functions import coalesce
+
 from typing import Literal
+
+from sqlalchemy import Engine, case, func, select
+from sqlalchemy.sql.functions import coalesce
+
+from ..table import Transaction
+from .base import _DataSource, query_currency
 
 
 class AggregatedAmountSource(_DataSource):
     sums_col = coalesce(
-        func.sum(case((tbl_transacoes.Valor > 0, tbl_transacoes.Valor))), 0
+        func.sum(case((Transaction.Valor > 0, Transaction.Valor))), 0
     )
     deductions_col = coalesce(
-        func.sum(case((tbl_transacoes.Valor < 0, tbl_transacoes.Valor))), 0
+        func.sum(case((Transaction.Valor < 0, Transaction.Valor))), 0
     )
 
-    def __init__(self, engine: Engine = DB_ENGINE):
+    def __init__(self, engine: Engine):
         """Provider of a summary of payments and purchases by time interval, ordered
         from latest to earliest. This is set to monthly when created, but can be set
         to weekly or daily with ``update_date_format()``.
@@ -24,7 +27,7 @@ class AggregatedAmountSource(_DataSource):
           :Deductions: Total amount of all payments registered.
           :AcumBalance: Sums + (-Deductions) accumulated over time.
         """
-        date_col = func.strftime("%Y-%m", tbl_transacoes.DataTransac).label("Date")
+        date_col = func.strftime("%Y-%m", Transaction.DataTransac).label("Date")
         acum_balance_col = query_currency(
             func.sum(self.sums_col + self.deductions_col).over(order_by=date_col.asc()),
             label="AcumBalance",
@@ -53,7 +56,7 @@ class AggregatedAmountSource(_DataSource):
             date_format = "%Y-%W"
         if date_freq == "d":
             date_format = "%Y-%m-%d"
-        date_col = func.strftime(date_format, tbl_transacoes.DataTransac).label("Date")
+        date_col = func.strftime(date_format, Transaction.DataTransac).label("Date")
         acum_balance_col = query_currency(
             func.sum(self.sums_col + self.deductions_col).over(order_by=date_col.asc()),
             label="AcumBalance",

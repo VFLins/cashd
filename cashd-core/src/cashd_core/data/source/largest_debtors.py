@@ -1,6 +1,7 @@
-from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME, query_currency
-from ..table import tbl_transacoes, tbl_clientes
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
+
+from ..table import Customer, Transaction
+from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
 
 class LargestDebtorsSource(_DataSource):
@@ -16,11 +17,11 @@ class LargestDebtorsSource(_DataSource):
         select_stmt = (
             select(
                 FORMATTED_FULL_CUSTOMER_NAME.label("Name"),
-                query_currency(func.sum(tbl_transacoes.Valor), label="OwedAmount"),
+                query_currency(func.sum(Transaction.Valor), label="OwedAmount"),
             )
-            .join(tbl_clientes, tbl_transacoes.IdCliente == tbl_clientes.Id)
-            .group_by(tbl_clientes.Id)
-            .order_by(func.sum(tbl_transacoes.Valor).desc())
+            .join(Customer, Transaction.IdCliente == Customer.Id)
+            .group_by(Customer.Id)
+            .order_by(func.sum(Transaction.Valor).desc())
         )
         super().__init__(
             select_stmt=select_stmt,

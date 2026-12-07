@@ -1,13 +1,13 @@
-from ..table import tbl_transacoes, tbl_clientes
-from cashd_core import prefs
-from typing import Literal, Sequence
 import re
+from collections.abc import Sequence
 from copy import copy
+from typing import Literal
+
 from sqlalchemy import (
     Engine,
-    Select,
     Numeric,
     Row,
+    Select,
     case,
     cast,
     func,
@@ -17,57 +17,60 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from cashd_core import prefs
+
+from ..table import Customer
 
 FORMATTED_FULL_CUSTOMER_NAME = case(
     (
-        tbl_clientes.Apelido != "",
+        Customer.Apelido != "",
         func.printf(
             "%s, %s %s (%s)",
-            tbl_clientes.Id,
-            tbl_clientes.PrimeiroNome,
-            tbl_clientes.Sobrenome,
-            tbl_clientes.Apelido,
+            Customer.Id,
+            Customer.PrimeiroNome,
+            Customer.Sobrenome,
+            Customer.Apelido,
         ),
     ),
     else_=func.printf(
         "%s, %s %s",
-        tbl_clientes.Id,
-        tbl_clientes.PrimeiroNome,
-        tbl_clientes.Sobrenome,
+        Customer.Id,
+        Customer.PrimeiroNome,
+        Customer.Sobrenome,
     ),
 )
 
 
 FORMATTED_FULL_CUSTOMER_LOCATION = case(
     (
-        (tbl_clientes.Endereco != "") & (tbl_clientes.Bairro != ""),
+        (Customer.Endereco != "") & (Customer.Bairro != ""),
         func.printf(
             "%s - %s, %s/%s",
-            tbl_clientes.Endereco,
-            tbl_clientes.Bairro,
-            tbl_clientes.Cidade,
-            tbl_clientes.Estado,
+            Customer.Endereco,
+            Customer.Bairro,
+            Customer.Cidade,
+            Customer.Estado,
         ),
     ),
     (
-        (tbl_clientes.Endereco == "") & (tbl_clientes.Bairro != ""),
+        (Customer.Endereco == "") & (Customer.Bairro != ""),
         func.printf(
             "%s, %s/%s",
-            tbl_clientes.Bairro,
-            tbl_clientes.Cidade,
-            tbl_clientes.Estado,
+            Customer.Bairro,
+            Customer.Cidade,
+            Customer.Estado,
         ),
     ),
     (
-        (tbl_clientes.Endereco != "") & (tbl_clientes.Bairro == ""),
+        (Customer.Endereco != "") & (Customer.Bairro == ""),
         func.printf(
             "%s - %s/%s",
-            tbl_clientes.Endereco,
-            tbl_clientes.Cidade,
-            tbl_clientes.Estado,
+            Customer.Endereco,
+            Customer.Cidade,
+            Customer.Estado,
         ),
     ),
-    else_=func.printf("%s/%s", tbl_clientes.Cidade, tbl_clientes.Estado),
+    else_=func.printf("%s/%s", Customer.Cidade, Customer.Estado),
 )
 
 
@@ -102,7 +105,7 @@ class _DataSource:
         select_stmt: Select,
         paginated: bool = True,
         searchable: bool = False,
-        search_colnames: list[str] = [],
+        search_colnames: list[str] | None = None,
     ):
         """Create a data class that interacts with the database, providing interaction
         capabilities to data widgets.
@@ -118,6 +121,9 @@ class _DataSource:
         :raises ValueError: If `searchable=True`, and `search_colnames` is an empty list,
           or if one of the selected column names are not present in the select query.
         """
+        if search_colnames is None:
+            search_colnames = []
+
         if searchable and (len(search_colnames) == 0):
             raise ValueError(
                 "Expecting at least one search colname on searchable data source."
@@ -282,7 +288,6 @@ class _DataSource:
         nothing if the data source can't accept date frequency updates, or if `date_freq`
         is not one of ['m', 'w', 'd'].
         """
-        pass
 
     @property
     def search_text(self) -> str:

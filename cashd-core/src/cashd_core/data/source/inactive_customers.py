@@ -1,7 +1,8 @@
 
-from .base import _DataSource, FORMATTED_FULL_CUSTOMER_NAME,
-from ..table import tbl_clientes, tbl_transacoes
-from sqlalchemy import Engine, select, func
+from sqlalchemy import Engine, func, select
+
+from ..table import Customer, Transaction
+from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
 
 class InactiveCustomersSource(_DataSource):
@@ -16,12 +17,12 @@ class InactiveCustomersSource(_DataSource):
         select_stmt = (
             select(
                 FORMATTED_FULL_CUSTOMER_NAME.label("Name"),
-                func.max(tbl_transacoes.DataTransac).label("LastTransac"),
-                query_currency(func.sum(tbl_transacoes.Valor), label="OwedAmount"),
+                func.max(Transaction.DataTransac).label("LastTransac"),
+                query_currency(func.sum(Transaction.Valor), label="OwedAmount"),
             )
-            .join(tbl_clientes, tbl_transacoes.IdCliente == tbl_clientes.Id)
-            .group_by(tbl_clientes.Id)
-            .order_by(func.max(tbl_transacoes.DataTransac))
+            .join(Customer, Transaction.IdCliente == Customer.Id)
+            .group_by(Customer.Id)
+            .order_by(func.max(Transaction.DataTransac))
         )
         super().__init__(
             select_stmt=select_stmt,
@@ -30,4 +31,3 @@ class InactiveCustomersSource(_DataSource):
             search_colnames=[],
             engine=engine,
         )
-
