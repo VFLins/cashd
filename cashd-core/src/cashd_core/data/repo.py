@@ -10,6 +10,10 @@ TableT = TypeVar("TableT", bound=DecBase)
 
 
 class TableRepo(Generic[TableT]):
+    """Generic repository of data handlers for any table. It expects a Primary Key
+    `Id`, to ensure that, all tables  handled by a Repository shall inherit from
+    `cashd_core.data.table.DecBase`.
+    """
     table: ClassVar[type[DecBase]]  # default value in subclasses
 
     def __init__(self, db: "DB", table: type[TableT] | None = None):
@@ -23,8 +27,7 @@ class TableRepo(Generic[TableT]):
 
         :param row_id: Primary key integer value to look for in the table.
 
-        :returns: An object descendant from ``cashd_core.data.table.DecBase`` with row
-          data from the PK ``row_id``.
+        :returns: A table object.
         :raises ValueError: If `row_id` is not present in the table.
         """
         with Session(self.db.engine) as ses:
@@ -39,7 +42,7 @@ class TableRepo(Generic[TableT]):
 
         :param row_id: Primary key integer value to look for in the table.
 
-        :returns: A table object with row data from the PK ``row_id``.
+        :returns: A table object.
         """
         try:
             return self.get(row_id)
@@ -101,18 +104,6 @@ class TableRepo(Generic[TableT]):
     """Code run after a row is added to the table."""
 
 
-_REGISTRY: dict[type[DecBase], type[TableRepo]] = {}
-
-
-def repository_for(table: type[DecBase]):
-    def deco(repo_cls):
-        _REGISTRY[table] = repo_cls
-        return repo_cls
-
-    return deco
-
-
-@repository_for(Customer)
 class CustomerRepo(TableRepo[Customer]):
     """Create a repository of Customer data handlers."""
     table = Customer
@@ -137,17 +128,24 @@ class CustomerRepo(TableRepo[Customer]):
             return [r._asdict() for r in ses.execute(stmt)]
 
 
-@repository_for(Transaction)
 class TransactionRepo(TableRepo[Transaction]):
     """Create a repository of Transaction data handlers."""
     table = Transaction
 
     def __init__(
-        self, db, table=None, on_added: Callable[[Transaction], None] | None = None
+        self, db, table=None, on_add: Callable[[Transaction], None] | None = None
     ):
         super().__init__(db, table)
-        self._on_added = on_added
+        self._on_add = on_add
+
+    @property
+    def on_add(self) -> Callable[[Transaction], None] | None:
+        return self._on_add
+
+    @on_add.setter
+    def on_add(self, call: Callable[[Transaction], None] | None):
+        self._on_add = call
 
     def _after_add(self, obj: Transaction) -> None:
-        if self._on_added:
-            self._on_added(obj)
+        if self._on_add:
+            self._on_add(obj)

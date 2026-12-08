@@ -5,6 +5,7 @@ from sqlalchemy.pool import StaticPool
 
 from cashd_core import const
 
+from .repo import CustomerRepo, TransactionRepo
 from .table import DecBase
 
 DB_URL = f"sqlite:///{Path(const.DATA_DIR, 'database.db')}"
@@ -13,6 +14,12 @@ DB_URL = f"sqlite:///{Path(const.DATA_DIR, 'database.db')}"
 class DB:
     def __init__(self, url: str = DB_URL):
         self.url = url
+        self.customers = CustomerRepo(db=self)
+        """Repository of handlers for the Customer table."""
+
+        self.transactions = TransactionRepo(db=self)
+        """Repository of handlers for the Transactions table."""
+
         if url.lower().startswith("sqlite"):
             self.engine = self.get_sqlite_engine(url)
         else:

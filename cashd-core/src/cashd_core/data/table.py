@@ -139,13 +139,10 @@ class Transaction(DecBase):
     Valor = Column("Valor", CurrencyAmount)  # valor em centavos
 
     def __repr__(self):
-        Id, Valor, DataTransac, IdCliente = (
-            self.Id,
-            Decimal(self.Valor / 100),
-            self.DataTransac,
-            self.IdCliente,
-        )
-        return f"<cashd transaction {Id=}, {IdCliente}, {DataTransac=}, {Valor=}>"
+        Id = self.Id
+        Valor = Decimal(self.Valor / 100)
+        DataTransac = self.DataTransac
+        return f"<cashd transaction {Id=}, {DataTransac=}, {Valor=}>"
 
 
 def get_default_customer() -> Customer:
