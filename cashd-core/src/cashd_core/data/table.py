@@ -38,16 +38,6 @@ class DecBase(DeclarativeBase):
         """Wrapper to generate the *display name* of any data scalar in `self.data`."""
         return name
 
-    @classmethod
-    def table_is_empty(cls, engine: Engine):
-        """Static method that returns a boolean value indicating if the current table
-        is empty. Should only be used by classes that inherit from
-        `cashd_core.data.dec_base`.
-        """
-        with Session(engine) as ses:
-            stmt = select(func.count()).select_from(cls)
-            return ses.execute(stmt).scalar() == 0
-
     @property
     def data(self) -> dict[str, Any]:
         return {
