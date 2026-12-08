@@ -1,6 +1,5 @@
-from collections.abc import Generator
 from decimal import Decimal
-from typing import Any, List, Self
+from typing import Any
 
 from sqlalchemy import (
     Column,
@@ -9,11 +8,8 @@ from sqlalchemy import (
     Engine,
     ForeignKey,
     Integer,
-    delete,
     func,
-    insert,
     select,
-    update,
 )
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -22,7 +18,7 @@ from sqlalchemy.orm import (
     relationship,
 )
 
-from cashd_core import backup, const, prefs
+from cashd_core import const, prefs
 
 from .type import (
     REQUIRED_TYPES,
@@ -89,79 +85,10 @@ class DecBase(DeclarativeBase):
         """
         return all(getattr(self, col) for col in self.required_fieldnames)
 
-    def read(self, row_id: int, engine: Engine):
-        """
-        Fetches one row of data from the database and loads into this instance.
-
-        :param row_id: Primary key integer value to look for in the table.
-        :param engine: `sqlalchemy.Engine` reflecting the database that will be read.
-
-        :raises ValueError: If `row_id` is not present in the table.
-        """
-        cls = type(self)
-        stmt = select(cls).where(cls.Id == row_id)
-        with Session(bind=engine) as ses:
-            res = ses.execute(stmt).first()
-            if res is None:
-                raise ValueError(f"{row_id=} not present in '{self.__tablename__}.Id'.")
-            row = res[0]
-            for col in self.__table__.columns:
-                value = getattr(row, col.name, None)
-                setattr(self, col.name, value)
-
-    def clear(self):
-        """Returns all dataclass fields to their defaults, and `Id=None`."""
-        self.Id = None
-        for name in self.data:
-            default_value = self.__table__.c[name].default
-            setattr(self, name, default_value)
-
-    def fill(self, tbl_obj: Self):
-        """Fills own mapped columns with the custom values provided by `tbl_obj`."""
-        self.Id = tbl_obj.Id
-        for name, value in tbl_obj.data.items():
-            setattr(self, name, value)
-
-    def update(self, engine: Engine):
-        """If `self.Id` is defined, validates and updates the corresponding row in the
-        database with it's own values.
-
-        :raises AttributeError: If `self.Id` is None or not defined.
-        """
-        if not self.Id:
-            raise AttributeError(f"Expected `self.Id` to be integer, got {self.Id=}.")
-        cls = type(self)
-        with Session(bind=engine) as ses:
-            stmt = update(cls).where(cls.Id == self.Id).values(**self.data)
-            ses.execute(stmt)
-            ses.commit()
-        self.read(row_id=self.Id, engine=engine)
-
-    def write(self, engine: Engine):
-        """Validates and adds a new row in the database with it's own data."""
-        cls = type(self)
-        with Session(bind=engine) as ses:
-            stmt = insert(cls).values(**self.data)
-            ses.execute(stmt)
-            ses.commit()
-
-    def delete(self, engine: Engine):
-        """If `self.Id` is present in the database, attempts to delete it.
-
-        :raises AttributeError: If `self.Id` is None or not defined.
-        :raises sqlalchemy.exc.IntegrityError: If this deletion would leave orphaned
-          foreign keys.
-        """
-        cls = type(self)
-        with Session(bind=engine) as ses:
-            stmt = delete(cls).where(cls.Id == self.Id)
-            ses.execute(stmt)
-            ses.commit()
-
 
 class Customer(DecBase):
     __tablename__ = "clientes"
-    SaldoTransacoes: Mapped[List["Transaction"]] = relationship()
+    SaldoTransacoes: Mapped[list["Transaction"]] = relationship()
 
     PrimeiroNome = Column("PrimeiroNome", RequiredText, nullable=False)
     Sobrenome = Column("Sobrenome", RequiredText, nullable=False)
@@ -174,26 +101,6 @@ class Customer(DecBase):
     Cidade = Column("Cidade", RequiredText, nullable=False)
     Estado = Column("Estado", RequiredStateAcronym, nullable=False)
 
-    def get_transactions(self, engine: Engine) -> Generator[dict]:
-        """List with selected customer's transactions, most recent first."""
-        customer_id = getattr(self, "Id", None)
-        if not customer_id:
-            return (nil for nil in [])
-        stmt = (
-            select(Transaction.Id, Transaction.DataTransac, Transaction.Valor)
-            .where(Transaction.IdCliente == customer_id)
-            .order_by(Transaction.Id.desc())
-        )
-        with Session(engine) as ses:
-            res = ses.execute(stmt).all()
-            return (
-                {
-                    "id": r.Id,
-                    "data": r.DataTransac,
-                    "valor": f"{r.Valor/100:.2f}".replace(".", ","),
-                }
-                for r in res
-            )
 
     def get_fullname(self) -> str:
         if (self.PrimeiroNome is None) or (self.Sobrenome is None):
@@ -212,19 +119,6 @@ class Customer(DecBase):
         if self.Endereco not in ["", None]:
             local = f"{self.Endereco} - {local}"
         return local
-
-    def get_balance(self, engine: Engine) -> str:
-        customer_id = getattr(self, "Id", None)
-        if customer_id is None:
-            return const.NA_VALUE
-        stmt = select(func.sum(Transaction.Valor)).where(
-            Transaction.IdCliente == self.Id
-        )
-        with Session(engine) as ses:
-            value = ses.execute(stmt).scalar_one()
-            if value is None:
-                return "0,00"
-        return f"{value/100:.2f}".replace(".", ",")
 
     @staticmethod
     def _display_name(name):
@@ -257,18 +151,6 @@ class Transaction(DecBase):
     CarimboTempo = Column(DateTime(timezone=True))
     DataTransac = Column("DataTransac", Date)
     Valor = Column("Valor", CurrencyAmount)  # valor em centavos
-
-    def write(self, engine: Engine):
-        super().write(engine)
-        if not prefs.BackupOnTransaction.get():
-            return
-        remaining = prefs.TransactionsToBackup.get()
-        if remaining == 1:
-            backup.run(force=True)
-            default = prefs.TransactionsPerBackup.get()
-            prefs.TransactionsToBackup.set(default)
-        else:
-            prefs.TransactionsToBackup.set(remaining - 1)
 
     def __repr__(self):
         Id, Valor, DataTransac, IdCliente = (
