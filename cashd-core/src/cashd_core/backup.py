@@ -181,7 +181,7 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
         con.close()
 
 
-def read_db_size(file_path: str = DB_FILE) -> int:
+def read_db_size(file_path: str | Path = DB_FILE) -> int:
     """Gives the size (kilobytes) of the provided file, 0 (zero) if it doesn't exist."""
     logger.debug("function call: read_db_size")
     try:
@@ -196,7 +196,7 @@ def read_db_size(file_path: str = DB_FILE) -> int:
 ####################
 
 
-def read_last_recorded_size(config_file: str = CONFIG_FILE):
+def read_last_recorded_size(config_file: str | Path = CONFIG_FILE):
     """Reads last recorded DB file size from config file."""
     logger.debug("function call: read_last_recorded_size")
     config = configparser.ConfigParser()
