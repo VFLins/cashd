@@ -14,7 +14,9 @@ class Option(Generic[OptionT]):
 
     @classmethod
     def parse(cls, raw: str) -> OptionT:
-        """Get config file value from `raw`."""
+        """Get config file value from `raw`. Should raise `ValueError` or `TypeError` on
+        invalid `raw` values.
+        """
         raise NotImplementedError(
             f"Do not try to parse with {cls.__name__}, use an implementation."
         )
