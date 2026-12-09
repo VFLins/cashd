@@ -1,1 +1,3 @@
-from . import data, prefs, const
+from . import const as const
+from . import data as data
+from . import prefs as prefs

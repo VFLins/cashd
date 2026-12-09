@@ -1,11 +1,11 @@
-from os import path, rename, makedirs
-from sys import platform
-from pathlib import Path
-from datetime import datetime
 import configparser
-import sqlite3
 import logging
 import shutil
+import sqlite3
+from datetime import datetime
+from os import makedirs, path, rename
+from pathlib import Path
+from sys import platform
 
 from cashd_core.prefs import BackupPrefsHandler
 
@@ -61,7 +61,7 @@ class BackupPlacesSource:
         return settings.read_backup_places()
 
 
-def copy_file(source_path: str, target_dir: str, _raise: bool = False):
+def copy_file(source_path: str | Path, target_dir: str | Path, _raise: bool = False):
     """Copies a file to `target_dir`.
 
     :param source_path: Full path to the file to be copied.
@@ -83,10 +83,10 @@ def copy_file(source_path: str, target_dir: str, _raise: bool = False):
         filename = f"backup_{now}.db"
         shutil.copyfile(source_path, path.join(target_dir, filename))
         logger.info(f"Copia de '{source_path}' criada em '{target_dir}'")
-    except FileNotFoundError as xpt:
-        logger.error(f"Erro realizando copia: {xpt}.", exc_info=True)
+    except FileNotFoundError:
+        logger.exception("Erro realizando copia.")
         if _raise:
-            raise xpt
+            raise
 
 
 def rename_on_db_folder(current: str, new: str, _raise: bool = False):
@@ -113,14 +113,10 @@ def rename_on_db_folder(current: str, new: str, _raise: bool = False):
         logger.info(f"{path_to_current} renomeado como {path_to_new}")
     except OSError:
         shutil.copy(path_to_current, path_to_new)
-    except Exception as xpt:
-        logger.error(
-            f"Erro renomeando {path_to_current}: {
-                     xpt}",
-            exc_info=True,
-        )
+    except Exception:
+        logger.exception(f"Erro renomeando {path_to_current}")
         if _raise:
-            raise xpt
+            raise
 
 
 def file_is_empty(file: str | Path) -> bool:
@@ -164,7 +160,7 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
 
     cursor = con.cursor()
     try:
-        res = cursor.execute(f"PRAGMA schema_version;").fetchone()[0]
+        res = cursor.execute("PRAGMA schema_version;").fetchone()[0]
         val = type(res) is int
         logger.debug(f"Check if '{file}' is a SQLite3 DB returned {val}")
         return val
@@ -176,11 +172,11 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
         return False
     except Exception as err:
         logger.critical(
-            f"Unexpected error checking if '{file}' is SQLite3 DB: {str(err)}",
+            f"Unexpected error checking if '{file}' is SQLite3 DB: {err}",
             exc_info=True,
         )
         if _raise:
-            raise err
+            raise
     finally:
         con.close()
 
@@ -190,8 +186,8 @@ def read_db_size(file_path: str = DB_FILE) -> int:
     logger.debug("function call: read_db_size")
     try:
         return path.getsize(file_path)
-    except Exception as xpt:
-        logger.error(f"Erro lendo tamanho do arquivo: {str(xpt)}")
+    except Exception:
+        logger.exception("Erro lendo tamanho do arquivo")
         return 0
 
 
@@ -277,13 +273,17 @@ def load(file: str, _raise: bool = False) -> None:
 
 
 def run(
-    force: bool = False, settings: BackupPrefsHandler = settings, _raise: bool = False
+    force: bool = False,
+    filepath: str | Path = DB_FILE,
+    settings: BackupPrefsHandler = settings,
+    _raise: bool = False,
 ) -> None:
     """Copies the database file to the local backup folder and to the folders listed in
     the 'backup_places' option in `backup.ini`.
 
-    :param force: Using `force=False` will only make a copy if the file has increased in
-      size, compared to what's recorded in 'file_sizes'. Otherwise, will copy anyway.
+    :param force: `False`: perform backup only file size increased compared to what is
+      in `settings[db_size]`. `True`: Run backup anyway.
+    :param filepath: Path to the backup target.
     :param settings: Settings handler that will be used to read the database file's size.
     :param _raise: All unexpected errors are only logged to `backup.log`, but can also be
       raised if `_raise=True`.
@@ -294,24 +294,21 @@ def run(
     current_size = read_db_size()
     previous_size = settings.read_dbsize()
 
-    if not force:
-        if current_size <= previous_size:
-            return
+    if not force and (current_size <= previous_size):
+        return
     settings.write_dbsize(current_size)
 
     try:
         backup_places = [i for i in [BACKUP_PATH] + backup_places if i != ""]
         for place in backup_places:
             try:
-                copy_file(DB_FILE, place, _raise=_raise)
-            except Exception as err:
-                logger.error(
-                    f"Nao foi possivel salvar em '{place}': {err}", exc_info=True
-                )
+                copy_file(filepath, place, _raise=_raise)
+            except Exception:
+                logger.exception(f"Nao foi possivel salvar em {place!r}")
                 if _raise:
                     error_was_raised = True
-    except Exception as err:
-        logger.error(f"Erro inesperado durante o backup: {err}", exc_info=True)
+    except Exception:
+        logger.exception("Erro inesperado durante o backup")
     finally:
         if error_was_raised:
             raise NotADirectoryError(
