@@ -102,7 +102,10 @@ class ConfigStore:
         except (ValueError, TypeError) as err:
             self._logger.warning(
                 "Invalid value set in %s[%s].%s (%s); using default.",
-                path.name, option.section, option.key, err,
+                path.name,
+                option.section,
+                option.key,
+                err,
             )
             return option.default
 

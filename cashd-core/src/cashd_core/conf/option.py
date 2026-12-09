@@ -83,10 +83,12 @@ class ListOption(Option[list]):
 
     @classmethod
     def parse(cls, raw: str) -> list[str]:
-        return [i.strip() for i in raw.split(",") if i.strip()]
+        text = raw.strip().removeprefix("[").removesuffix("]")
+        return [i.strip() for i in text.split(",") if i.strip()]
 
     @classmethod
     def dump(cls, value: list[str]) -> str:
-        if any("," in str(i) for i in value):
-            raise ValueError("itens da lista não podem conter vírgula")
-        return ", ".join(str(i) for i in value)
+        items = [str(i) for i in value]
+        if any("," in i for i in items):
+            raise ValueError("list items should not have commas.")
+        return "[\n\t" + ",\n\t".join(items) + "\n]"

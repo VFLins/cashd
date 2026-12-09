@@ -12,7 +12,6 @@ from typing import Any, Literal
 
 from cashd_core.const import CONFIG_DIR, LOG_DIR
 
-
 PREFS_CONFIG_FILE = Path(CONFIG_DIR, "prefs.ini")
 BACKUP_CONFIG_FILE = Path(CONFIG_DIR, "backup.ini")
 LOG_FILE = path.join(LOG_DIR, "prefs.log")
