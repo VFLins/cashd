@@ -1,7 +1,6 @@
-from sys import platform
-from pathlib import Path
 import subprocess
-
+from pathlib import Path
+from sys import platform
 
 if platform == "win32":
     CASHD_FILES_DIR = Path.home().joinpath("AppData", "Local", "Cashd")
@@ -32,7 +31,7 @@ def sys_dark_mode() -> bool:
             return False  # ignore while dark theme is not implemented for winforms
             # return _windows_dark_mode()
         case _:
-            Warning(f"Not capable of detecting {platform=} dark mode.")
+            raise Warning(f"Not capable of detecting {platform=} dark mode.")
             return False
 
 
@@ -65,6 +64,7 @@ def _linux_dark_mode() -> bool:
         ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
         capture_output=True,
         text=True,
+        check=False,
     )
     return "dark" in result.stdout.lower()
 

@@ -1,23 +1,21 @@
-from os import path, makedirs
-from sys import platform
-from pathlib import Path
-from typing import Literal, Iterator, Any, Callable
+import logging
+from collections.abc import Callable, Iterator
 from configparser import (
     ConfigParser,
+    DuplicateSectionError,
     NoOptionError,
     NoSectionError,
-    DuplicateOptionError,
-    DuplicateSectionError,
 )
-import logging
+from os import makedirs, path
+from pathlib import Path
+from typing import Any, Literal
 
-from cashd_core.const import CONFIG_DIR, LOG_DIR, CASHD_FILES_DIR
+from cashd_core.const import CONFIG_DIR, LOG_DIR
 
 
 PREFS_CONFIG_FILE = Path(CONFIG_DIR, "prefs.ini")
 BACKUP_CONFIG_FILE = Path(CONFIG_DIR, "backup.ini")
 LOG_FILE = path.join(LOG_DIR, "prefs.log")
-DB_FILE = path.join(CASHD_FILES_DIR, "data", "database.db")
 
 
 def get_parser(filename: str) -> tuple[Path, ConfigParser]:
@@ -231,7 +229,8 @@ class _ConfigInt(_Config):
     @classmethod
     def get(cls):
         value = super().get()
-        return int(value)
+        if value is not None:
+            return int(value)
 
 
 class _ConfigBool(_Config):
@@ -454,22 +453,20 @@ class SettingsHandler:
                 self.conf.write(newconfig)
             self.conf.read(self.config_file)
             self.logger.info(
-                f"Valor atualizado em {
-                    self.config_file}: [{sect}] {key} = {val}"
+                f"Valor atualizado em {self.config_file}: [{sect}] {key} = {val}"
             )
 
-        except Exception as xpt:
+        except Exception as err:
             self.logger.error(
-                f"Erro escrevendo [{sect}] {
-                              key}={val}: {str(xpt)}"
+                f"Erro escrevendo [{sect}] {key}={val}: {err}"
             )
-            raise xpt
+            raise
 
     def _read(
         self,
         sect: str,
         key: str,
-        convert_to: Literal[None, "bool", "int", "list"] = None,
+        convert_to: Literal["bool", "int", "list"] | None = None,
     ):
         try:
             if not convert_to:
@@ -489,7 +486,7 @@ class SettingsHandler:
             return None
 
     def _add_to_list(self, sect: str, key: str, val: str):
-        if key in self.conf[sect].keys():
+        if key in self.conf[sect]:
             current_list = self.parse_list_from_config(self.conf[sect][key])
         else:
             current_list = []
@@ -530,7 +527,7 @@ class PreferencesHandler(SettingsHandler):
         super().__init__(configname)
 
     @property
-    def data_tables_rows_per_page(self) -> int:
+    def data_tables_rows_per_page(self) -> str | int | list[str] | Literal[True]:
         value = self._read("default", "data_tables_rows_per_page", convert_to="int")
         if not value:
             default_value = 200
@@ -582,7 +579,7 @@ class PreferencesHandler(SettingsHandler):
         if value is None:
             default_value = "99"
             self._write("default", "area_code_number", default_value)
-            return default_value
+            return int(default_value)
         return value
 
     @area_code_number.setter
