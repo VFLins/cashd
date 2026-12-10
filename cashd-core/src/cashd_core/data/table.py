@@ -11,6 +11,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
+    mapped_column,
     relationship,
 )
 
@@ -27,7 +28,7 @@ from .type import (
 
 
 class DecBase(DeclarativeBase):
-    Id = Column("Id", Integer, primary_key=True)
+    Id: Mapped[int] = mapped_column("Id", Integer, primary_key=True)
 
     @staticmethod
     def _display_name(name: str):

@@ -225,8 +225,9 @@ def run(
     """Copies the database file to the local backup folder and to the folders listed in
     the 'backup_places' option in `backup.ini`.
 
-    :param force: Using `force=False` will only make a copy if the file has increased in
-      size, compared to what's recorded in 'file_sizes'. Otherwise, will copy anyway.
+    :param force: `False`: perform backup only file size increased compared to what is
+      in `settings[db_size]`. `True`: Run backup anyway.
+    :param filepath: Path to the backup target.
     :param settings: Settings handler that will be used to read the database file's size.
     :param _raise: All unexpected errors are only logged to `backup.log`, but can also be
       raised if `_raise=True`.
