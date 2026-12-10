@@ -1,5 +1,5 @@
 from .option import BoolOption, IntOption, ListOption, TextOption
-from .store import ConfigStore as ConfigStore
+from .store import ConfigRepo as ConfigRepo
 
 
 class DefaultState(TextOption):
