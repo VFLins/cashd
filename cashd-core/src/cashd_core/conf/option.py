@@ -28,6 +28,10 @@ class Option(Generic[OptionT]):
             f"Do not try to dump with {cls.__name__}, use an implementation."
         )
 
+    @classmethod
+    def on_set(cls, repo: "ConfigRepo"): ...
+    """Callback when the value of this option is set."""
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         if "key" not in cls.__dict__:

@@ -1,5 +1,5 @@
 from .option import BoolOption, IntOption, ListOption, TextOption
-from .store import ConfigRepo as ConfigRepo
+from .repo import ConfigRepo as ConfigRepo
 
 
 class DefaultState(TextOption):
@@ -11,7 +11,7 @@ class DefaultState(TextOption):
 class DefaultCity(TextOption):
     """Default city displayed in the customer creation form."""
 
-    key, defautl = "city", ""
+    key, default = "city", ""
 
 
 class AreaCodeNumber(IntOption):
@@ -69,10 +69,31 @@ class ForceBackupOnClose(BoolOption):
     By default it will only be done if the DB file size increased since the last backup.
     """
 
-    file, section, key, default = "backup", "scheduling", "force_backup_on_close", 0
+    file, section, key, default = "backup", "scheduling", "force_backup_on_close", False
+
+
+class TransactionsPerBackup(IntOption):
+    """If `BackupOnTransaction` is `True`, this is the mount of transactions expected
+    between backups. Updating this will set `TransactionsToBackup` to the same value.
+    """
+
+    file, section, key, default = "backup", "scheduling", "transaction_per_backup", 20
+
+    @classmethod
+    def on_set(cls, repo: ConfigRepo):
+        value = repo.get(TransactionsPerBackup)
+        repo.set(TransactionsToBackup, value)
 
 
 class TransactionsToBackup(IntOption):
-    """Amount of transactions that need to be registered until a backup is started."""
+    """Amount of transactions that need to be registered until the next backup. Will
+    be reset to the value of `TransactionsPerBackup` when the countdown reaches 0.
+    """
 
-    file, section, key, default = "backup", "scheduling", "transaction_to_backup", 0
+    file, section, key, default = "backup", "scheduling", "transaction_to_backup", 20
+
+    @classmethod
+    def on_set(cls, repo: ConfigRepo):
+        if repo.get(TransactionsToBackup) == 0:
+            value = repo.get(TransactionsPerBackup)
+            repo.set(TransactionsToBackup, value)
