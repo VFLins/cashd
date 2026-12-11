@@ -4,6 +4,8 @@ from typing import Generic, TypeVar
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
+from cashd_core.conf import BackupOnTransaction, TransactionsPerBackup, TransactionsToBackup, ConfigRepo
+from cashd_core import backup
 from .table import Customer, DecBase, Transaction
 
 TableT = TypeVar("TableT", bound=DecBase)
@@ -16,8 +18,9 @@ class TableRepo(Generic[TableT]):
     """
     table: type[TableT]  # default value in subclasses
 
-    def __init__(self, engine: Engine, table: type[TableT] | None = None):
+    def __init__(self, engine: Engine, cfg: ConfigRepo, table: type[TableT] | None = None):
         self.engine = engine
+        self.cfg = cfg
         self.table = table or type(self).table
         if not hasattr(self, "table"):
             raise TypeError("Could not define a `table` for this repository.")
@@ -135,20 +138,14 @@ class TransactionRepo(TableRepo[Transaction]):
     """Create a repository of Transaction data handlers."""
     table = Transaction
 
-    def __init__(
-        self, db, table=None, on_add: Callable[[Transaction], None] | None = None
-    ):
-        super().__init__(db, table)
-        self._on_add = on_add
-
-    @property
-    def on_add(self) -> Callable[[Transaction], None] | None:
-        return self._on_add
-
-    @on_add.setter
-    def on_add(self, call: Callable[[Transaction], None] | None):
-        self._on_add = call
+    def __init__(self, db, cfg, table=None):
+        super().__init__(db, cfg, table)
 
     def _after_add(self, obj: Transaction) -> None:
-        if self._on_add:
-            self._on_add(obj)
+        bkp_on_transac = self.cfg.get(BackupOnTransaction)
+        remaining = self.cfg.get(TransactionsToBackup)
+        if bkp_on_transac and (remaining > 0):
+            self.cfg.set(TransactionsToBackup, remaining - 1)
+            return
+        if bkp_on_transac and (remaining == 0):
+            backup.run(file=db.url, force=True, cfg=self.cfg)

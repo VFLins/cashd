@@ -86,14 +86,6 @@ class TransactionsPerBackup(IntOption):
 
 
 class TransactionsToBackup(IntOption):
-    """Amount of transactions that need to be registered until the next backup. Will
-    be reset to the value of `TransactionsPerBackup` when the countdown reaches 0.
-    """
+    """Amount of transactions that need to be registered until the next backup."""
 
     file, section, key, default = "backup", "scheduling", "transaction_to_backup", 20
-
-    @classmethod
-    def on_set(cls, repo: ConfigRepo):
-        if repo.get(TransactionsToBackup) == 0:
-            value = repo.get(TransactionsPerBackup)
-            repo.set(TransactionsToBackup, value)
