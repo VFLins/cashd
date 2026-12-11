@@ -1,8 +1,8 @@
-import configparser
 import logging
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from shutil import copyfile
 from sys import platform
 
 from cashd_core.conf import BackupPlaces, ConfigRepo, DBSize
@@ -43,16 +43,24 @@ log_handler.setFormatter(log_fmt)
 logger.addHandler(log_handler)
 
 
-def copy_file(current: str | Path, target: str | Path, _raise: bool = False):
-    """Copies a file to `target` with name `backup_<timestamp>.db`.
+def copy_file(
+    current: str | Path,
+    target: str | Path,
+    prefix: str,
+    _raise: bool = False,
+) -> Path | None:
+    """Copies a file to `target` with name `<prefix>_<timestamp>.db`.
 
     :param current: Full path to the file to be copied.
     :param target: Directory where the file will be copied into.
+    :param prefix: First part of the file name.
     :param _raise: Boolean indicating if errors should also be raised, if `False`,
       errors will only be silently logged to a log file.
 
-    :raises NotADirectoryError: If `target` is not a valid directory and `_raise=True`.
-    :raises FileNotFoundError: If `current` is not a valid file and `_raise=True`.
+    :returns: `Path` to new file if the operation was successful, or `None` otherwise.
+
+    :raises NotADirectoryError: If `_raise is True` and `target` is not a valid dir.
+    :raises FileNotFoundError: If `_raise is True` and `current` is not a valid file.
     """
     logger.debug("function call: copy_file")
     if not Path(target).exists():
@@ -60,15 +68,18 @@ def copy_file(current: str | Path, target: str | Path, _raise: bool = False):
         logger.error(err_msg)
         if _raise:
             raise NotADirectoryError(err_msg)
-    now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    new = Path(target).resolve() / f"{prefix}_{timestamp}.db"
     try:
-        filename = f"backup_{now}.db"
-        Path(current).copy(Path(target, filename))
-        logger.info(f"Copia de {current!r} criada em {target!r}")
+        copyfile(current, new)
     except FileNotFoundError:
         logger.exception(f"Erro realizando copia para {target!r}.")
         if _raise:
             raise
+        return None
+    else:
+        logger.info(f"Copia de {current!r} criada em {target!r}")
+        return new
 
 
 def rename_file(current: str | Path, new: str, _raise: bool = False):
@@ -90,16 +101,11 @@ def rename_file(current: str | Path, new: str, _raise: bool = False):
         Path(current).rename(path_to_new)
         logger.info(f"{current} renomeado com novo nome {new}")
     except OSError:
-        Path(current).copy(path_to_new)
+        copyfile(current, path_to_new)
     except Exception:
         logger.exception(f"Erro copiando {current}")
         if _raise:
             raise
-
-
-def file_is_empty(file: str | Path) -> bool:
-    path = Path(file)
-    return path.is_file() and path.stat().st_size == 0
 
 
 def check_sqlite(file: str, _raise: bool = False) -> bool | None:
@@ -110,10 +116,9 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
     :param _raise: Boolean indicating if errors should also be raised, if false, errors
       will only be silently logged to a log file.
 
-    :returns: A boolean value indicating if `file` is a SQLite database, or None if an
-      unexpected error is catched.
+    :returns: A boolean value telling if `file` is a SQLite database, or None if unsure.
 
-    :raises FileNotFoundError: If `_raise==True` and `file` is does not exist.
+    :raises FileNotFoundError: If `_raise is True` and `file` is does not exist.
     """
     logger.debug("function call: check_sqlite")
     if not Path(file).exists():
@@ -123,8 +128,6 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
             raise FileNotFoundError(msg)
 
     if file_is_empty(file):
-        if _raise:
-            raise OSError("File is empty.")
         return False
 
     try:
@@ -140,43 +143,35 @@ def check_sqlite(file: str, _raise: bool = False) -> bool | None:
     try:
         res = cursor.execute("PRAGMA schema_version;").fetchone()[0]
         val = type(res) is int
-        logger.debug(f"Check if '{file}' is a SQLite3 DB returned {val}")
+        logger.debug(f"Check if {file!r} is a SQLite3 DB returned {val}")
         return val
     except sqlite3.DatabaseError as err:
         logger.debug(
-            f"Check if '{file}' is a SQLite3 DB returned False: [Err no. "
+            f"Check if {file!r} is a SQLite3 DB returned False: [Err no. "
             f"{err.sqlite_errorcode}] {err.sqlite_errorname}"
         )
         return False
-    except Exception as err:
-        logger.critical(
-            f"Unexpected error checking if '{file}' is SQLite3 DB: {err}",
-            exc_info=True,
-        )
+    except Exception:
+        logger.exception(f"Unexpected error checking if {file!r} is SQLite3 database.")
         if _raise:
             raise
     finally:
         con.close()
 
 
-def read_db_size(file_path: str | Path = DB_FILE) -> int:
+def read_file_size(file_path: str | Path = DB_FILE) -> int:
     """Gives the size (kilobytes) of the provided file, 0 (zero) if it doesn't exist."""
     logger.debug("function call: read_db_size")
+    path = Path(file_path)
     try:
-        return Path(file_path).stat().st_size
+        return path.is_file() and path.stat().st_size
     except Exception:
-        logger.exception("Erro lendo tamanho do arquivo.")
+        logger.exception("Error reading file size.")
         return 0
 
 
-def read_last_recorded_size(config_file: str | Path = CONFIG_FILE):
-    """Reads last recorded DB file size from config file."""
-    logger.debug("function call: read_last_recorded_size")
-    config = configparser.ConfigParser()
-    config.read(config_file)
-    if "file_sizes" in config:
-        return config["file_sizes"].getint("dbsize", fallback=None)
-    return 0
+def file_is_empty(file: str | Path) -> bool:
+    return read_file_size == 0
 
 
 def load(file: str, _raise: bool = False) -> None:
@@ -206,31 +201,44 @@ def load(file: str, _raise: bool = False) -> None:
             raise OSError(msg)
         return
 
-    now = datetime.now()
-    stashfilename = f"stashed{now}.db".replace(":", "-")
+    stashed = copy_file(DB_FILE, DB_DIR, prefix="stashed", _raise=_raise)
+    if stashed is None:
+        logger.error(
+            f"Could not load a database file safely, {stashed!r} stash file could not "
+            "be created."
+        )
+        if _raise:
+            raise OSError("Unable to create stash file before loading.")
+    if str(file) == str(DB_FILE):
+        return # Just create stash file if user loaded current DB
 
-    if file == str(DB_FILE):
-        # Just create stash file if user loaded current DB
-        DB_FILE.copy(DB_DIR / stashfilename)
-        return
+    loaded = copy_file(current=file, target=DB_DIR, prefix="loaded", _raise=_raise)
+    if loaded is not None:
+        rename_file(loaded, DB_FILE.name, _raise=_raise)
+    else:
+        rename_file(stashed, DB_FILE.name, _raise=_raise)  # pyright: ignore[reportArgumentType]
 
-    rename_file(DB_FILE.name, stashfilename, _raise=_raise)
-    copy_file(current=file, target=DB_DIR, _raise=_raise)
-    rename_file(DB_DIR / Path(file).name, DB_FILE.name, _raise=_raise)
 
 
 def run(
-    force: bool = False, cfg: ConfigRepo | None = None, _raise: bool = False
+    file: str | Path,
+    force: bool = False,
+    cfg: ConfigRepo | None = None,
+    _raise: bool = False,
 ) -> None:
     """Copies the database file to the local backup folder and to the folders listed in
     the 'backup_places' option in `backup.ini`.
 
+    :param file: Full path to the file th
     :param force: `False`: perform backup only file size increased compared to what is
       in `settings[db_size]`. `True`: Run backup anyway.
     :param filepath: Path to the backup target.
     :param settings: Settings handler that will be used to read the database file's size.
     :param _raise: All unexpected errors are only logged to `backup.log`, but can also be
       raised if `_raise=True`.
+
+    :raises NotADirectoryError: If `_raise is True` and failed to copy the file to at
+      least one of the backup places.
     """
     if cfg is None:
         cfg = ConfigRepo(CONFIG_DIR, LOG_DIR)
@@ -238,7 +246,7 @@ def run(
     backup_places = cfg.get(BackupPlaces)
     error_was_raised = False
 
-    current_size = read_db_size()
+    current_size = read_file_size(file)
     previous_size = cfg.get(DBSize)
 
     if not force and (current_size <= previous_size):
@@ -249,7 +257,7 @@ def run(
         backup_places = [i for i in [BACKUP_PATH] + backup_places if i != ""]
         for place in backup_places:
             try:
-                copy_file(DB_FILE, place, _raise=_raise)
+                copy_file(file, place, prefix="backup", _raise=_raise)
             except Exception:
                 logger.exception(f"Nao foi possivel salvar em {place!r}")
                 if _raise:
