@@ -138,8 +138,8 @@ class TransactionRepo(TableRepo[Transaction]):
     """Create a repository of Transaction data handlers."""
     table = Transaction
 
-    def __init__(self, db, cfg, table=None):
-        super().__init__(db, cfg, table)
+    def __init__(self, engine: Engine, cfg: ConfigRepo):
+        super().__init__(engine=engine, cfg=cfg, table=None)
 
     def _after_add(self, obj: Transaction) -> None:
         bkp_on_transac = self.cfg.get(BackupOnTransaction)
@@ -148,4 +148,6 @@ class TransactionRepo(TableRepo[Transaction]):
             self.cfg.set(TransactionsToBackup, remaining - 1)
             return
         if bkp_on_transac and (remaining == 0):
-            backup.run(file=db.url, force=True, cfg=self.cfg)
+            backup.run(url=self.engine.url, force=True, cfg=self.cfg)
+            default = self.cfg.get(TransactionsPerBackup)
+            self.cfg.set(TransactionsToBackup, default)
