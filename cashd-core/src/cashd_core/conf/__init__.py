@@ -80,9 +80,9 @@ class TransactionsPerBackup(IntOption):
     file, section, key, default = "backup", "scheduling", "transaction_per_backup", 20
 
     @classmethod
-    def on_set(cls, repo: ConfigRepo):
-        value = repo.get(TransactionsPerBackup)
-        repo.set(TransactionsToBackup, value)
+    def on_set(cls, cfg: ConfigRepo):
+        value = cfg.get(TransactionsPerBackup)
+        cfg.set(TransactionsToBackup, value)
 
 
 class TransactionsToBackup(IntOption):

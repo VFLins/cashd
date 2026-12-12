@@ -1,5 +1,10 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar
+
+if TYPE_CHECKING:
+    from .repo import ConfigRepo
 
 OptionT = TypeVar("OptionT")
 
@@ -29,7 +34,7 @@ class Option(Generic[OptionT]):
         )
 
     @classmethod
-    def on_set(cls, repo: "ConfigRepo"): ...
+    def on_set(cls, cfg: ConfigRepo): ...
     """Callback when the value of this option is set."""
 
     def __init_subclass__(cls, **kwargs):
