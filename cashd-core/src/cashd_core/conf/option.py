@@ -23,14 +23,14 @@ class Option(Generic[OptionT]):
         invalid `raw` values.
         """
         raise NotImplementedError(
-            f"Do not try to parse with {cls.__name__}, use an implementation."
+            f"Do not try to parse with {cls.__name__}, use another implementation."
         )
 
     @classmethod
     def dump(cls, value: OptionT) -> str:
         """Write `value` to the config file."""
         raise NotImplementedError(
-            f"Do not try to dump with {cls.__name__}, use an implementation."
+            f"Do not try to dump with {cls.__name__}, use another implementation."
         )
 
     @classmethod

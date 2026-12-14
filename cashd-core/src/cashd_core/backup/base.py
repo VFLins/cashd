@@ -3,32 +3,19 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 from shutil import copyfile
-from sys import platform
 from tempfile import mkdtemp
 
 from cashd_core.conf import BackupPlaces, ConfigRepo, DBSize
-from src.cashd_core.const import CONFIG_DIR, LOG_DIR
+from cashd_core.const import CASHD_FILES_DIR, CONFIG_DIR, DATA_DIR, LOG_DIR
 
-####################
-# GLOBAL VARS
-####################
+from .exc import InvalidBackupPlaceError, NotImplementedDumpfileCreationError
 
-if platform == "win32":
-    CASHD_FILES_PATH = Path.home().joinpath("AppData", "Local", "Cashd")
-    CONFIG_PATH = Path(CASHD_FILES_PATH, "configs")
-    LOG_PATH = Path(CASHD_FILES_PATH, "logs")
-else:
-    CASHD_FILES_PATH = Path.home().joinpath(".local", "share", "Cashd")
-    CONFIG_PATH = Path.home().joinpath(".config", "Cashd")
-    LOG_PATH = Path.home().joinpath(".local", "state", "Cashd", "logs")
+CONFIG_FILE = CONFIG_DIR / "backup.ini"
+LOG_FILE = LOG_DIR / "backup.log"
+DB_FILE = DATA_DIR / "database.db"
+BACKUP_PATH = CASHD_FILES_DIR / "data" / "backup"
 
-CONFIG_FILE = CONFIG_PATH / "backup.ini"
-LOG_FILE = LOG_PATH / "backup.log"
-DB_DIR = CASHD_FILES_PATH / "data"
-DB_FILE = DB_DIR / "database.db"
-BACKUP_PATH = CASHD_FILES_PATH / "data" / "backup"
-
-for dirpath in [CASHD_FILES_PATH, CONFIG_PATH, LOG_PATH, BACKUP_PATH]:
+for dirpath in [CASHD_FILES_DIR, CONFIG_DIR, LOG_DIR, BACKUP_PATH]:
     Path(dirpath).mkdir(parents=True, exist_ok=True)
 
 
@@ -44,18 +31,27 @@ log_handler.setFormatter(log_fmt)
 logger.addHandler(log_handler)
 
 
-class NotImplementedDumpfileCreationError(NotImplementedError):
-    """Raised when a dumpfile cannot be created due to a lack of implementation
-    coverage.
+def rename_file(current: str | Path, new: str):
+    """Renames a file in the specified directory. If the renaming operation fails
+    because the file is in use, it makes a copy with the new name instead.
+
+    :param current: Full path to current file.
+    :param new: New name of the file, expects extension included.
+
+    :raises OSError: Or any of it's variants if copying the file fails.
     """
+    logger.debug("function call: rename_on_db_folder")
+    directory = Path(current).resolve().parent
+    path_to_new = Path(directory, new)
 
-
-class InvalidBackupPlaceError(NotADirectoryError):
-    """Raised after failing to perform backup to at least one of the backup places."""
-
-
-class InvalidDumpFileError(FileNotFoundError):
-    """Raised when a tryng to load an invalid database backup file."""
+    try:
+        Path(current).rename(path_to_new)
+        logger.info(f"{current!r} renomeado com novo nome {new!r}")
+    except OSError:
+        copyfile(current, path_to_new)
+    except Exception:
+        logger.exception(f"Erro copiando {current!r}")
+        raise
 
 
 def copy_file(
@@ -91,75 +87,6 @@ def copy_file(
         return new
 
 
-def rename_file(current: str | Path, new: str):
-    """Renames a file in the specified directory. If the renaming operation fails
-    because the file is in use, it makes a copy with the new name instead.
-
-    :param current: Full path to current file.
-    :param new: New name of the file, expects extension included.
-
-    :raises OSError: Or any of it's variants if copying the file fails.
-    """
-    logger.debug("function call: rename_on_db_folder")
-    directory = Path(current).resolve().parent
-    path_to_new = Path(directory, new)
-
-    try:
-        Path(current).rename(path_to_new)
-        logger.info(f"{current!r} renomeado com novo nome {new!r}")
-    except OSError:
-        copyfile(current, path_to_new)
-    except Exception:
-        logger.exception(f"Erro copiando {current!r}")
-        raise
-
-
-def check_sqlite(file: str) -> bool:
-    """Checks if `file` represents a sqlite database.
-
-    :param file: Path to the file to be checked.
-
-    :returns: A boolean value telling if `file` is a SQLite database, or None if unsure.
-
-    :raises FileNotFoundError: If `file` is does not exist.
-    """
-    logger.debug("function call: check_sqlite")
-    if not Path(file).exists():
-        msg = f"{file=} does not exist."
-        logger.error(msg)
-        raise FileNotFoundError(msg)
-
-    if file_is_empty(file):
-        return False
-
-    try:
-        con = sqlite3.connect(file)
-    except sqlite3.OperationalError as err:
-        logger.debug(
-            f"Check if '{file}' is a SQLite3 DB returned False: "
-            f"[Err no. {err.sqlite_errorcode}] {err.sqlite_errorname}"
-        )
-        return False
-
-    cursor = con.cursor()
-    try:
-        res = cursor.execute("PRAGMA schema_version;").fetchone()[0]
-        val = type(res) is int
-        logger.debug(f"Check if {file!r} is a SQLite3 DB returned {val}")
-        return val
-    except sqlite3.DatabaseError as err:
-        logger.debug(
-            f"Check if {file!r} is a SQLite3 DB returned False: [Err no. "
-            f"{err.sqlite_errorcode}] {err.sqlite_errorname}"
-        )
-        return False
-    except Exception:
-        logger.exception(f"Unexpected error checking if {file!r} is SQLite3 database.")
-        raise
-    finally:
-        con.close()
-
-
 def read_file_size(file_path: str | Path = DB_FILE) -> int:
     """Gives the size (kilobytes) of the provided file, 0 (zero) if it doesn't exist."""
     logger.debug("function call: read_db_size")
@@ -173,43 +100,6 @@ def read_file_size(file_path: str | Path = DB_FILE) -> int:
 
 def file_is_empty(file: str | Path) -> bool:
     return read_file_size == 0
-
-
-def load(file: str) -> None:
-    """If `file` is a valid SQLite database, loads it as the current database in Cashd.
-    If a database is already present, it will be renamed to a unique name and will be
-    kept in the directory.
-
-    :param file: Full path to the file that be loaded as the new database.
-
-    :raises InvalidDumpFileError: If the file cannot be loaded.
-    :raises OSError: If unable to create stash file before loading.
-    """
-    logger.debug("function call: load")
-    if str(file) == str(DB_FILE):
-        return # Just create stash file if user loaded current DB
-
-    if not check_sqlite(file) or file_is_empty(file):
-        if file_is_empty(file):
-            msg = f"Cannot load empty file: {file!r}."
-        else:
-            msg = f"Cannot load non-SQLite file: {file!r}."
-        logger.error(msg)
-        raise InvalidDumpFileError(msg)
-
-    stashed = copy_file(DB_FILE, DB_DIR, prefix="stashed")
-    if stashed is None:
-        logger.error(
-            f"Could not load a database file safely, {stashed!r} stash file could not "
-            "be created."
-        )
-        raise OSError("Unable to create stash file before loading.")
-
-    loaded = copy_file(current=file, target=DB_DIR, prefix="loaded")
-    if loaded is not None:
-        rename_file(loaded, DB_FILE.name)
-    else:
-        rename_file(stashed, DB_FILE.name)
 
 
 def backup_sqlite(url: str) -> Path:
