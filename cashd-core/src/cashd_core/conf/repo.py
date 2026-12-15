@@ -156,5 +156,5 @@ class ConfigRepo:
                 parser.write(buffer)
             os.replace(tmp, path)
             self._cache[path] = _CachedParser(parser, _mtime(path))
-        option.on_set(repo=self)
+        option.on_set(cfg=self)
         self._log(INFO, f"Updating {path.name}[{option.section}].{option.key}")

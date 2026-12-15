@@ -15,7 +15,8 @@ from sqlalchemy.orm import (
     relationship,
 )
 
-from cashd_core import const, prefs
+from cashd_core import const
+from cashd_core.conf import AreaCodeNumber, ConfigRepo, DefaultCity, DefaultState
 
 from .type import (
     REQUIRED_TYPES,
@@ -146,10 +147,11 @@ class Transaction(DecBase):
         return f"<cashd transaction {Id=}, {DataTransac=}, {Valor=}>"
 
 
-def get_default_customer() -> Customer:
+def get_default_customer(cfg: ConfigRepo) -> Customer:
     """Returns a customer filled with all current default values."""
-    customer = Customer()
-    customer.Telefone = f"({prefs.settings.area_code_number}) 90000-0000"
-    customer.Cidade = prefs.settings.default_city
-    customer.Estado = prefs.settings.default_state
+    customer = Customer(
+        Telefone = f"({cfg.get(AreaCodeNumber)}) 90000-0000",
+        Cidade = cfg.get(DefaultCity),
+        Estado = cfg.get(DefaultState),
+    )
     return customer

@@ -153,6 +153,6 @@ class TransactionRepo(TableRepo[Transaction]):
             self.cfg.set(TransactionsToBackup, remaining - 1)
             return
         if bkp_on_transac and (remaining == 0):
-            backup.run(url=self.engine.url, force=True, cfg=self.cfg)
+            backup.create(url=self.engine, force=True, cfg=self.cfg)
             default = self.cfg.get(TransactionsPerBackup)
             self.cfg.set(TransactionsToBackup, default)

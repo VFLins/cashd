@@ -2,7 +2,7 @@ import sqlite3
 from enum import IntEnum
 from pathlib import Path
 
-from .base import DATA_DIR, DB_FILE, copy_file, file_is_empty, logger, rename_file
+from .create import DATA_DIR, DB_FILE, copy_file, file_is_empty, logger, rename_file
 from .exc import InvalidDumpFileError, UnidentifiedDumpFileError
 
 
