@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from shutil import rmtree
 from tempfile import mkdtemp
 
 from sqlalchemy import Engine
@@ -25,14 +26,19 @@ def backup_sqlite(engine: Engine) -> Path:
 
     :returns: A Path object pointing to the backup dump file.
     """
-    src_path = str(engine.url.database)
     dst_path = Path(mkdtemp()) / "backup.db"
-    src = sqlite3.connect(src_path)
-    dst = sqlite3.connect(dst_path)
-    with dst:
-        src.backup(dst)
-    dst.close()
-    src.close()
+    try:
+        with engine.connect() as conn:
+            src = conn.connection.driver_connection  # sqlite3.Connection
+            dst = sqlite3.connect(dst_path)
+            try:
+                with dst:
+                    src.backup(dst)
+            finally:
+                dst.close()
+    except BaseException:
+        rmtree(dst_path.parent, ignore_errors=True)
+        raise
     return dst_path
 
 
