@@ -1,3 +1,5 @@
+from sqlalchemy.exc import DatabaseError
+
 
 class NotImplementedDumpfileCreationError(NotImplementedError):
     """Raised when a dumpfile cannot be created due to a lack of implementation
@@ -15,3 +17,7 @@ class InvalidDumpFileError(FileNotFoundError):
 
 class UnidentifiedDumpFileError(IOError):
     """Raised when cannot determine the type of dumpfile."""
+
+
+class IncompatibleSchemaError(DatabaseError):
+    """Raised when schema is incompatible with Cashd's database schema."""

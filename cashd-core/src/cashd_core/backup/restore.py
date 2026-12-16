@@ -1,80 +1,99 @@
-import sqlite3
 from enum import IntEnum
 from pathlib import Path
 
-from .create import DATA_DIR, DB_FILE, copy_file, file_is_empty, logger, rename_file
-from .exc import InvalidDumpFileError, UnidentifiedDumpFileError
+from sqlalchemy import Engine, MetaData, text
+from sqlalchemy.exc import DatabaseError
+
+from cashd_core.const import DATA_DIR, DB_FILE
+
+from .exc import (
+    IncompatibleSchemaError,
+    InvalidDumpFileError,
+    UnidentifiedDumpFileError,
+)
+from .io import copy_file, file_is_empty, logger, rename_file
 
 
-class DumpType(IntEnum):
+class DBType(IntEnum):
     NOT_IDENTIFIED = 0
-    SQLITE3 = 1
+    SQLITE = 1
 
 
-def check_dumpfile(file: str | Path) -> DumpType:
-    """Checks if `file` is a possible database dumpfile.
+def compatible_schema(engine: Engine, expected: MetaData):
+    """Create all missing tables in `engine` database after checking for schema
+    compatibility.
+
+    :param engine: Engine to the database.
+    :param expected: MetaData object containing expected schema.
+
+    :raises IncompatibleSchemaError: If schema is incompatible.
+    """
+    reflected = MetaData()
+    reflected.reflect(bind=engine)
+
+    for name, table in expected.tables.items():
+        if name not in reflected.tables:
+            continue
+        cols = set(reflected.tables[name].columns)
+        for col in table.columns:
+            if col.name not in cols:
+                raise IncompatibleSchemaError(f"Missing {col.name=} in table {name!r}")
+
+    expected.create_all(bind=engine)
+
+
+def is_sqlite_dumpfile(file: str | Path) -> bool:
+    """Check if `file` is a sqlite dump file.
 
     :param file: Full path to dumpfile.
-    :raises FileNotFoundError: If `file` is invalid or does not exist.
     """
     path = Path(file)
+    with open(path, "rb") as f:
+        return f.read(16) == b"SQLite format 3\x00"
+
+
+def is_dumpfile(file: str | Path) -> bool:
+    """Checks if `dumpfile` is a possible database dumpfile.
+
+    :param file: Full path to dumpfile.
+
+    :raises FileNotFoundError: If `file` is not an existing file.
+    :raises InvalidDumpFileError: If `file` is not a dumpfile.
+    """
     if file_is_empty(file):
-        msg = f"An empty file is not a valid dumpfile: {file}."
+        msg = f"An empty file is not a valid dumpfile: {file!r}."
         logger.error(msg)
         raise InvalidDumpFileError(msg)
 
     try:
-        with open(path, "rb") as f:
-            if f.read(16) == b"SQLite format 3\x00":
-                dump_type = DumpType.SQLITE3
-            else:
-                dump_type = DumpType.NOT_IDENTIFIED
-            logger.debug(f"Verified {file=} of {dump_type.name=}")
-            return dump_type
-
+        dbtype = "Unknown"
+        if is_sqlite_dumpfile(file):
+            dbtype = "SQLite"
+        logger.debug(f"Verified dumpfile {file!r} of {dbtype=}")
+        return dbtype != "Unknown"
     except (FileNotFoundError, IsADirectoryError) as err:
-        raise FileNotFoundError(f"{path} does not exist or is not a file.") from err
+        raise FileNotFoundError(f"{file!r} does not exist or is not a file.") from err
 
 
-def verify_sqlite(url: str) -> bool:
-    """Checks if `file` represents a sqlite database. Expects `url` formatted as:
-    `"sqlite:///<full/path/to/file.db>"`
+def verify_sqlite(engine: Engine) -> bool:
+    """Checks integrity of a sqlite database.
 
     :param file: Path to the file to be checked.
+    :param engine: Engine to the database.
 
-    :returns: A boolean value telling if `file` is a SQLite database.
+    :returns: A boolean value telling if passed the integrity check.
 
     :raises FileNotFoundError: If `file` does not exist.
     """
-    file = url.lower().replace("sqlite:///", "")
     try:
-        con = sqlite3.connect(file)
-    except sqlite3.OperationalError as err:
-        logger.debug(
-            f"Check if '{file}' is a SQLite3 DB returned False: "
-            f"[Err no. {err.sqlite_errorcode}] {err.sqlite_errorname}"
-        )
+        with engine.connect() as c:
+            result = c.execute(text("PRAGMA quick_check(1)")).scalar_one_or_none()
+            return result == "ok"
+    except DatabaseError:
         return False
 
-    cursor = con.cursor()
-    try:
-        _ = cursor.execute("PRAGMA schema_version;").fetchone()[0]
-        logger.debug(f"Checking {file!r} as SQLite3 returned a 'schema_version' number")
-        return True
-    except sqlite3.DatabaseError as err:
-        logger.debug(
-            f"Checking {file!r} as SQLite3 did not return a 'schema_version' number: "
-            f"[Err no. {err.sqlite_errorcode}] {err.sqlite_errorname}"
-        )
-        return False
-    except Exception:
-        logger.exception(f"Unexpected error checking if {file!r} is SQLite3 database.")
-        raise
-    finally:
-        con.close()
 
-
-def verify_integrity(url: str, dump_type: DumpType) -> bool:
+def verify_db(engine: Engine, metadata: MetaData) -> bool:
     """Checks if the database can be used for Cashd transactions. Should only be used
     internally.
 
@@ -82,14 +101,16 @@ def verify_integrity(url: str, dump_type: DumpType) -> bool:
     :param dump_type: Identified type of database.
 
     :raises UnidentifiedDumpFileError: If the database is not identified.
+    :raises IncompatibleSchemaError: If schema is incompatible.
     """
-    if dump_type == DumpType.NOT_IDENTIFIED:
+    _ = compatible_schema(engine, metadata) # raise IncompatibleSchemaError
+    if engine:
+        return verify_sqlite(engine)
+    else:
         raise UnidentifiedDumpFileError("Cannot verify integrity of unidentified databases.")
-    elif dump_type == DumpType.SQLITE3:
-        return verify_sqlite(url)
 
 
-def load(file: str, local_url: str) -> None:
+def load(file: str, metadata: MetaData) -> None:
     """If `file` is a valid SQLite database, loads it as the current database in Cashd.
     If a database is already present, it will be renamed to a unique name and will be
     kept in the directory.
@@ -100,25 +121,22 @@ def load(file: str, local_url: str) -> None:
     :raises OSError: If unable to create stash file before loading.
     """
     logger.debug("function call: load")
+    stashed = copy_file(DB_FILE, DATA_DIR, prefix="stashed")
+    if stashed is None:
+        msg = f"Unable to create {stashed!r} stash file before loading a backup."
+        logger.error(msg)
+        raise OSError(msg)
     if str(file) == str(DB_FILE):
         return # Just create stash file if user loaded current DB
 
     # Load after checking
-    dump_type = check_dumpfile(file)
-    stashed = copy_file(DB_FILE, DATA_DIR, prefix="stashed")
-    if stashed is None:
-        logger.error(
-            f"Could not load a database file safely, {stashed!r} stash file could not "
-            "be created."
-        )
-        raise OSError("Unable to create stash file before loading.")
+    if is_dumpfile(file):
+        loaded = copy_file(current=file, target=DATA_DIR, prefix="loaded")
+        engine = create_engine(loaded)
+        is_valid = verify_db(engine, metadata)
 
-    # Load and verify
-    loaded = copy_file(current=file, target=DATA_DIR, prefix="loaded")
-    verify_integrity(local_url, dump_type)
-
-    # Rollback if verification fails
-    if loaded is not None:
+    # Rollback if integrity check fails
+    if (loaded is not None) or not is_valid:
         rename_file(loaded, DB_FILE.name)
     else:
         rename_file(stashed, DB_FILE.name)

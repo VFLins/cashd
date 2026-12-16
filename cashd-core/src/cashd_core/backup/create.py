@@ -6,17 +6,10 @@ from tempfile import mkdtemp
 from sqlalchemy import Engine
 
 from cashd_core.conf import BackupPlaces, ConfigRepo, DBSize
-from cashd_core.const import CASHD_FILES_DIR, CONFIG_DIR, DATA_DIR, LOG_DIR
+from cashd_core.const import BACKUP_DIR, CONFIG_DIR, LOG_DIR
 
 from .exc import NotImplementedDumpfileCreationError
 from .io import copy_file, logger, read_file_size
-
-CONFIG_FILE = CONFIG_DIR / "backup.ini"
-DB_FILE = DATA_DIR / "database.db"
-BACKUP_PATH = CASHD_FILES_DIR / "data" / "backup"
-
-for dirpath in [CASHD_FILES_DIR, CONFIG_DIR, BACKUP_PATH]:
-    Path(dirpath).mkdir(parents=True, exist_ok=True)
 
 
 def backup_sqlite(engine: Engine) -> Path:
@@ -76,7 +69,7 @@ def create(
     if cfg is None:
         cfg = ConfigRepo(CONFIG_DIR, LOG_DIR)
     dumpfile = backup_database(engine)
-    backup_places = [i for i in [BACKUP_PATH] + cfg.get(BackupPlaces) if i != ""]
+    backup_places = [i for i in [BACKUP_DIR] + cfg.get(BackupPlaces) if i != ""]
 
     current_size = read_file_size(dumpfile)
     previous_size = cfg.get(DBSize)

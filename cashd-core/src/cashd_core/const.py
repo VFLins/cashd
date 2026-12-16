@@ -10,8 +10,10 @@ else:
     CASHD_FILES_DIR = Path.home().joinpath(".local", "share", "Cashd")
     CONFIG_DIR = Path.home().joinpath(".config", "Cashd")
     LOG_DIR = Path.home().joinpath(".local", "state", "Cashd", "logs")
-DATA_DIR = Path(CASHD_FILES_DIR, "data")
-DOCUMENTS_DIR = Path(CASHD_FILES_DIR, "documents")
+DATA_DIR = CASHD_FILES_DIR / "data"
+DB_FILE = DATA_DIR / "database.db"
+BACKUP_DIR = DATA_DIR / "backup"
+DOCUMENTS_DIR = CASHD_FILES_DIR / "documents"
 
 
 # ensure dirs

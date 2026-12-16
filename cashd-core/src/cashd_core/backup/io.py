@@ -3,10 +3,6 @@ from datetime import datetime
 from pathlib import Path
 from shutil import copyfile
 
-from cashd_core.const import LOG_DIR
-
-LOG_FILE = LOG_DIR / "backup.log"
-
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 logger.propagate = False
