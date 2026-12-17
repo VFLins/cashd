@@ -25,13 +25,11 @@ def backup_sqlite(engine: Engine) -> Path:
             src = conn.connection.driver_connection  # sqlite3.Connection
             dst = sqlite3.connect(dst_path)
             try:
-                with dst:
-                    src.backup(dst)
+                src.backup(dst)
             finally:
                 dst.close()
-    except BaseException:
+    finally:
         rmtree(dst_path.parent, ignore_errors=True)
-        raise
     return dst_path
 
 
@@ -42,7 +40,8 @@ def backup_database(engine: Engine) -> Path:
 
     :returns: A Path object pointing to the backup dump file.
 
-    :raises: NotImplementedError if not implemented for the database url provided.
+    :raises NotImplementedDumpfileCreationError: If not implemented for the database
+      url provided.
     """
     if "sqlite" in engine.url.drivername:
         return backup_sqlite(engine)
