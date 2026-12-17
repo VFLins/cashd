@@ -1,3 +1,4 @@
+import sqlite3
 from enum import IntEnum
 from pathlib import Path
 
@@ -97,20 +98,50 @@ def verify_db(engine: Engine, metadata: MetaData) -> bool:
     """Checks if the database can be used for Cashd transactions. Should only be used
     internally.
 
-    :param url: Url to connect to the database.
+    :param engine: Engine to the live database.
     :param dump_type: Identified type of database.
 
     :raises UnidentifiedDumpFileError: If the database is not identified.
     :raises IncompatibleSchemaError: If schema is incompatible.
     """
     _ = compatible_schema(engine, metadata) # raise IncompatibleSchemaError
-    if engine:
+    name = engine.dialect.name
+    if name == "sqlite":
         return verify_sqlite(engine)
     else:
         raise UnidentifiedDumpFileError("Cannot verify integrity of unidentified databases.")
 
 
-def load(file: str, metadata: MetaData) -> None:
+def load_sqlite_dumpfile(file: str | Path, engine: Engine):
+    """Loads a sqlite dumpfile into the database.
+
+    :param file: Full path to the dumpfile.
+    :param engine: Engine to the live database.
+    """
+    with engine.Connect() as conn:
+        src = sqlite3.connect(file)
+        dst = conn.connection.driver_connection
+        with src:
+            src.backup(dst)
+
+
+def load_dumpfile(file: str | Path, engine: Engine):
+    """Loads a dumpfile into the database.
+
+    :param file: Full path to the dumpfile.
+    :param engine: Engine to the live database.
+
+    :raises UnidentifiedDumpFileError: If the database is not identified.
+    """
+    name = engine.dialect.name
+    if name == "sqlite":
+        return load_sqlite_dumpfile(file, engine)
+    else:
+        raise UnidentifiedDumpFileError("Cannot load unidentified databases.")
+
+
+
+def load(file: str | Path, engine: Engine, metadata: MetaData) -> None:
     """If `file` is a valid SQLite database, loads it as the current database in Cashd.
     If a database is already present, it will be renamed to a unique name and will be
     kept in the directory.
@@ -121,22 +152,34 @@ def load(file: str, metadata: MetaData) -> None:
     :raises OSError: If unable to create stash file before loading.
     """
     logger.debug("function call: load")
-    stashed = copy_file(DB_FILE, DATA_DIR, prefix="stashed")
-    if stashed is None:
-        msg = f"Unable to create {stashed!r} stash file before loading a backup."
-        logger.error(msg)
-        raise OSError(msg)
-    if str(file) == str(DB_FILE):
+    try:
+        stashed = copy_file(DB_FILE, DATA_DIR, prefix="stashed")
+    except (NotADirectoryError, FileNotFoundError):
+        logger.exception("Unable to create stash file before loading a backup.")
+        raise
+    name = engine.dialect.name
+    database = engine.url.database
+    if (name == "sqlite") and (database == str(DB_FILE)):
         return # Just create stash file if user loaded current DB
 
-    # Load after checking
+    # Load after checking, raises if check fails
     if is_dumpfile(file):
-        loaded = copy_file(current=file, target=DATA_DIR, prefix="loaded")
-        engine = create_engine(loaded)
-        is_valid = verify_db(engine, metadata)
+        loaded = None
+        try:
+            loaded = copy_file(file=file, target=DATA_DIR, prefix="loaded")
+        except (NotADirectoryError, FileNotFoundError):
+            logger.exception("Could not copy the dumpfile before loading.")
+            raise
+        else:
+            load_dumpfile(file=loaded, engine=engine)
+        finally:
+            if loaded is not None:
+                loaded.unlink(missing_ok=True)
 
     # Rollback if integrity check fails
-    if (loaded is not None) or not is_valid:
-        rename_file(loaded, DB_FILE.name)
-    else:
+    if not verify_db(engine, metadata):
+        logger.error(
+            "Database integrity compromised while loading backup, restoring from "
+            "stash..."
+        )
         rename_file(stashed, DB_FILE.name)
