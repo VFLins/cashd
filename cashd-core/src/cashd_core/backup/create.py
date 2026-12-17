@@ -1,6 +1,5 @@
 import sqlite3
 from pathlib import Path
-from shutil import rmtree
 from tempfile import mkdtemp
 
 from sqlalchemy import Engine
