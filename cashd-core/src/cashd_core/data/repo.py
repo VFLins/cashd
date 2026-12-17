@@ -64,7 +64,7 @@ class TableRepo(Generic[TableT]):
             return ses.execute(stmt).scalar_one()
 
     def is_empty(self) -> bool:
-        """Tests wether the table is empty."""
+        """Test wether the table is empty."""
         return self.count() == 0
 
     def add(self, obj: TableT) -> int:
