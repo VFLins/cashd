@@ -20,16 +20,13 @@ def backup_sqlite(engine: Engine) -> Path:
     :returns: A Path object pointing to the backup dump file.
     """
     dst_path = Path(mkdtemp()) / "backup.db"
-    try:
-        with engine.connect() as conn:
-            src = conn.connection.driver_connection  # sqlite3.Connection
-            dst = sqlite3.connect(dst_path)
-            try:
-                src.backup(dst)
-            finally:
-                dst.close()
-    finally:
-        rmtree(dst_path.parent, ignore_errors=True)
+    with engine.connect() as conn:
+        src = conn.connection.driver_connection  # sqlite3.Connection
+        dst = sqlite3.connect(dst_path)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
     return dst_path
 
 
