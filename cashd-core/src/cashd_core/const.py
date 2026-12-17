@@ -18,7 +18,7 @@ DOCUMENTS_DIR = CASHD_FILES_DIR / "documents"
 
 
 # ensure dirs
-for dir in [CASHD_FILES_DIR, CONFIG_DIR, LOG_DIR, DATA_DIR, DOCUMENTS_DIR]:
+for dir in [CASHD_FILES_DIR, CONFIG_DIR, LOG_DIR, DATA_DIR, DOCUMENTS_DIR, BACKUP_DIR]:
     dir.mkdir(exist_ok=True, parents=True)
 
 

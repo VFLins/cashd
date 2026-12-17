@@ -118,7 +118,7 @@ def load_sqlite_dumpfile(file: str | Path, engine: Engine):
     :param file: Full path to the dumpfile.
     :param engine: Engine to the live database.
     """
-    with engine.Connect() as conn:
+    with engine.connect() as conn:
         src = sqlite3.connect(file)
         dst = conn.connection.driver_connection
         with src:
@@ -140,9 +140,8 @@ def load_dumpfile(file: str | Path, engine: Engine):
         raise UnidentifiedDumpFileError("Cannot load unidentified databases.")
 
 
-
 def load(file: str | Path, engine: Engine, metadata: MetaData) -> None:
-    """If `file` is a valid SQLite database, loads it as the current database in Cashd.
+    """If `file` is a valid dumpfile, loads it as the current database in Cashd.
     If a database is already present, it will be renamed to a unique name and will be
     kept in the directory.
 
@@ -159,7 +158,7 @@ def load(file: str | Path, engine: Engine, metadata: MetaData) -> None:
         raise
     name = engine.dialect.name
     database = engine.url.database
-    if (name == "sqlite") and (database == str(DB_FILE)):
+    if (name == "sqlite") and (database == file):
         return # Just create stash file if user loaded current DB
 
     # Load after checking, raises if check fails
