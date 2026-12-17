@@ -25,7 +25,10 @@ def backup_sqlite(engine: Engine) -> Path:
             src = conn.connection.driver_connection  # sqlite3.Connection
             dst = sqlite3.connect(dst_path)
             try:
-                src.backup(dst)
+                src.backup(dst) # type: ignore[reportOptionalMemberAccess]
+            except AttributeError:
+                    logger.error("Could not get a SQLite connection from engine")
+                    raise
             finally:
                 dst.close()
     finally:

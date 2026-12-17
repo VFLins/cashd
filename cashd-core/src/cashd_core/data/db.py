@@ -50,7 +50,7 @@ class DB:
     @overload
     def use(self, object: EngineObj) -> EngineObj: ...
     def use(self, object, *args, **kwargs):
-        """Create or reinitiate an engine object, passing this ``DB`` engine as first
+        """Create or reinitiate an engine object, passing this `DB` engine as first
         argument.
         """
         if isinstance(object, type) or isroutine(object):
