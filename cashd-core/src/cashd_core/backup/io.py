@@ -3,12 +3,14 @@ from datetime import datetime
 from pathlib import Path
 from shutil import copyfile
 
+from cashd_core.const import BACKUP_LOG_FILE
+
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 logger.propagate = False
 
 log_fmt = logging.Formatter("%(asctime)s :: %(levelname)s %(message)s")
-log_handler = logging.FileHandler(LOG_FILE)
+log_handler = logging.FileHandler(BACKUP_LOG_FILE)
 log_handler.setLevel(logging.DEBUG)
 log_handler.setFormatter(log_fmt)
 
@@ -39,17 +41,17 @@ def rename_file(current: str | Path, new: str):
 
 
 def copy_file(
-    current: str | Path,
+    file: str | Path,
     target: str | Path,
     prefix: str,
 ) -> Path:
-    """Copies a file to `target` with name `<prefix>_<timestamp>.db`.
+    """Copies a `file` to a `target` directory with name `<prefix>_<timestamp>.db`.
 
     :param current: Full path to the file to be copied.
     :param target: Directory where the file will be copied into.
     :param prefix: First part of the file name.
 
-    :returns: `Path` to new file if the operation was successful, or `None` otherwise.
+    :returns: `Path` to new file if the operation was successful.
 
     :raises NotADirectoryError: If `_raise is True` and `target` is not a valid dir.
     :raises FileNotFoundError: If `_raise is True` and `current` is not a valid file.
@@ -62,12 +64,12 @@ def copy_file(
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
     new = Path(target).resolve() / f"{prefix}_{timestamp}.db"
     try:
-        copyfile(current, new)
+        copyfile(file, new)
     except FileNotFoundError:
         logger.exception(f"Erro realizando copia para {target!r}.")
         raise
     else:
-        logger.info(f"Copia de {current!r} criada em {target!r}")
+        logger.info(f"Copia de {file!r} criada em {target!r}")
         return new
 
 

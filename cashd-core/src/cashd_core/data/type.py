@@ -1,4 +1,11 @@
-class RequiredText(types.TypeDecorator):
+from decimal import Decimal
+
+from sqlalchemy.types import Numeric, String, TypeDecorator
+
+from .fmt import fmt_currency, fmt_phonenumber, fmt_text
+
+
+class RequiredText(TypeDecorator):
     impl = String
     cache_ok = True
 
@@ -9,7 +16,7 @@ class RequiredText(types.TypeDecorator):
         return value
 
 
-class NotRequiredText(types.TypeDecorator):
+class NotRequiredText(TypeDecorator):
     impl = String
     cache_ok = True
 
@@ -20,7 +27,7 @@ class NotRequiredText(types.TypeDecorator):
         return value
 
 
-class RequiredStateAcronym(types.TypeDecorator):
+class RequiredStateAcronym(TypeDecorator):
     impl = String
     cache_ok = True
 
@@ -31,7 +38,7 @@ class RequiredStateAcronym(types.TypeDecorator):
         return value
 
 
-class PhoneNumberText(types.TypeDecorator):
+class PhoneNumberText(TypeDecorator):
     impl = String
     cache_ok = True
 
@@ -42,7 +49,7 @@ class PhoneNumberText(types.TypeDecorator):
         return value
 
 
-class CurrencyAmount(types.TypeDecorator):
+class CurrencyAmount(TypeDecorator):
     impl = Numeric
     cache_ok = True
 
