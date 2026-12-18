@@ -6,9 +6,9 @@ from shutil import rmtree
 from tempfile import mkdtemp
 from typing import ClassVar
 
-from sqlalchemy import Connection, Engine, MetaData
+from sqlalchemy import Connection
 
-from cashd_core.conf import ConfigRepo, DBSize
+from cashd_core.conf import BackupPlaces, DBSize
 
 from .base import BackupIOMixin, BackupProtocol, _quote, identify_dumpfile
 from .exc import (
@@ -17,7 +17,6 @@ from .exc import (
     IncompatibleSchemaError,
     InvalidDumpFileError,
     UnidentifiedDumpFileError,
-    UnsupportedDatabaseError,
 )
 from .io import logger
 
@@ -32,36 +31,6 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
 
     dialect: ClassVar[str] = "sqlite"
     extension: ClassVar[str] = ".db"
-
-    def __init__(
-        self,
-        engine: Engine,
-        cfg: ConfigRepo,
-        *,
-        backup_dir: str | Path,
-        metadata: MetaData,
-        stash_dir: str | Path | None = None,
-        timeout: float = 5.0,
-    ):
-        """
-        :param engine: Engine of the live database.
-        :param cfg: Config handler (reads `BackupPlaces` and `DBSize`).
-        :param backup_dir: Default backup place. Created if it does not exist.
-        :param metadata: Expected schema, to check dumpfiles against.
-        :param stash_dir: Where the safety copy made before restoring is kept.
-          Defaults to `backup_dir`.
-        :param timeout: Seconds to wait for a locked database before giving up.
-        """
-        if engine.dialect.name != self.dialect:
-            raise UnsupportedDatabaseError(
-                f"{type(self).__name__} cannot handle {engine.dialect.name!r} databases."
-            )
-        self.engine = engine
-        self.cfg = cfg
-        self.backup_dir = Path(backup_dir)
-        self.stash_dir = Path(stash_dir) if stash_dir is not None else self.backup_dir
-        self.metadata = metadata
-        self.timeout = timeout
 
     @staticmethod
     def _raw(conn: Connection) -> sqlite3.Connection:
@@ -84,12 +53,13 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
 
         return progress
 
-    def _dump_to(self, dest: Path) -> None:
+    def _dump_to(self, directory: Path) -> None:
+        """Create a dumpfile in `directory`."""
         with self.engine.connect() as conn:
             src = self._raw(conn)
-            dst = sqlite3.connect(dest)
+            dst = sqlite3.connect(directory)
             try:
-                src.backup(dst, progress=self._progress(), sleep=0.05)
+                src.backup(dst, progress=self._progress())
             finally:
                 dst.close()
 
@@ -162,8 +132,6 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         if result is None or result[0] != "ok":
             raise InvalidDumpFileError("The database failed its integrity check after loading.")
 
-    # -- public API --
-
     def create_dump(self) -> Path:
         workdir = Path(mkdtemp(prefix="cashd-dump-"))
         dest = workdir / "backup.db"
@@ -200,7 +168,8 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             if not force and size <= self.cfg.get(DBSize):
                 return failed
             copied = 0
-            for place, create in self._places():
+            backup_places = self.cfg.get(BackupPlaces)
+            for place, create in self._places(self.backup_dir, backup_places):
                 try:
                     self._copy_atomic(dump, place, create=create)
                 except OSError:
@@ -233,7 +202,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         self._check_dialect(path)
 
         if self._is_live_file(path):
-            self._stash()  # nothing to load, the user picked the live database itself
+            self._stash(self.stash_dir)  # nothing to load, the user picked the live database itself
             return
 
         with self._temporary_copy(
@@ -245,7 +214,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             if schema:
                 raise IncompatibleSchemaError(f"{str(path)!r} is incompatible: {schema[:3]}")
 
-            stash = self._stash()
+            stash = self._stash(self.stash_dir)
             self._load_from(loaded)  # transactional: if it raises, nothing changed
             try:
                 self.metadata.create_all(self.engine)  # tables missing in older dumps

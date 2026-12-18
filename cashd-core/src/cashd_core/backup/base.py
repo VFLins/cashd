@@ -7,7 +7,11 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from typing import ClassVar, Protocol, runtime_checkable
 
-from .exc import InvalidDumpFileError
+from sqlalchemy import Engine, MetaData
+
+from cashd_core.conf import ConfigRepo
+
+from .exc import InvalidDumpFileError, UnsupportedDatabaseError
 from .io import logger
 
 
@@ -23,7 +27,7 @@ class DumpType(StrEnum):
 _DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...]= (
     #binary
     (b"SQLite format 3\x00", DumpType.SQLTIE),
-    (b"PGDMP", DumpType.POSTGRESQL),  # pg_dump custom format
+    (b"PGDMP", DumpType.POSTGRESQL),
     (b"\x1f\x8b", DumpType.GZIP),
     # text
     (b"-- MySQL dump", DumpType.MYSQL),
@@ -68,6 +72,51 @@ class BackupProtocol(Protocol):
     dialect: ClassVar[str]
     """Name of the database, as in `engine.dialect.name`."""
 
+    engine: Engine
+
+    cfg: ConfigRepo
+
+    backup_dir: Path
+    """Default place where all backups are made, not user-defined."""
+
+    stash_dir: Path
+    """Place where safety copies are stored, not user-defined."""
+
+    metadata: MetaData
+
+    timeout: float
+    """Seconds to wait for a locked database before giving up."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        cfg: ConfigRepo,
+        *,
+        backup_dir: Path,
+        metadata: MetaData,
+        stash_dir: Path | None = None,
+        timeout: float = 5.0,
+    ):
+        """
+        :param engine: Engine of the live database.
+        :param cfg: Config handler (reads `BackupPlaces` and `DBSize`).
+        :param backup_dir: Default backup place. Created if it does not exist.
+        :param metadata: Expected schema, to check dumpfiles against.
+        :param stash_dir: Where the safety copy made before restoring is kept.
+          Defaults to `backup_dir`.
+        :param timeout: Seconds to wait for a locked database before giving up.
+        """
+        if engine.dialect.name != self.dialect:
+            raise UnsupportedDatabaseError(
+                f"{type(self).__name__} cannot handle {engine.dialect.name!r} databases."
+            )
+        self.engine = engine
+        self.cfg = cfg
+        self.backup_dir = Path(backup_dir)
+        self.stash_dir = Path(stash_dir) if stash_dir is not None else self.backup_dir
+        self.metadata = metadata
+        self.timeout = timeout
+
     def create_dump(self) -> Path:
         """Write a consistent dumpfile of the live database in a new temporary
         directory. The caller owns (and must remove) `dumpfile.parent`."""
@@ -100,6 +149,9 @@ class BackupIOMixin:
 
     dialect: ClassVar[str]
     extension: ClassVar[str]
+
+    def _dump_to(self, directory: Path):...
+    """Create a dumpfile in `directory`."""
 
     def _copy_atomic(self, file: Path, directory: Path, *, create: bool) -> Path:
         """Copy through a `.part` file, so a failed copy never looks like a backup.
@@ -142,15 +194,16 @@ class BackupIOMixin:
                 places.append((path, create))
         return places
 
-    def _stash(self) -> Path:
+    def _stash(self, stash_dir: Path) -> Path:
         """Create a safety dump of the live database before replacing it."""
-        self.stash_dir.mkdir(parents=True, exist_ok=True)
-        final = self.stash_dir / f"stashed_{self.dialect}_{_timestamp()}{self.extension}"
+        stash_dir.mkdir(parents=True, exist_ok=True)
+        final = stash_dir / f"stashed_{self.dialect}_{_timestamp()}{self.extension}"
         part = final.with_name(final.name + ".part")
         try:
             self._dump_to(part)
             part.replace(final)
         except BaseException:
+            logger.exception(f"Could no create stash file {str(final)!r}")
             part.unlink(missing_ok=True)
             raise
         logger.info(f"Stash of the live database created at {str(final)!r}")
