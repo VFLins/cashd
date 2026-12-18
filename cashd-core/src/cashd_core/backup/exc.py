@@ -18,3 +18,15 @@ class UnidentifiedDumpFileError(IOError):
 
 class IncompatibleSchemaError(TypeError):
     """Raised when schema is incompatible with Cashd's database schema."""
+
+
+class DumpfileDialectError(InvalidDumpFileError):
+    """Raised when a dumpfile belongs to a different database than the one in use."""
+
+
+class DatabaseBusyError(TimeoutError):
+    """Raised when the database stayed locked for longer than the allowed timeout."""
+
+
+class UnsupportedDatabaseError(NotImplementedDumpfileCreationError):
+    """Raised when there is no backup implementation for the engine's database."""
