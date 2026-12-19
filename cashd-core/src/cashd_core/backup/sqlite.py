@@ -1,5 +1,6 @@
 import sqlite3
 import time
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from shutil import rmtree
@@ -17,7 +18,8 @@ from .exc import (
     IncompatibleSchemaError,
     InvalidDumpFileError,
 )
-from .io import logger
+
+logger = logging.getLogger(__name__)
 
 _INVALID_CODES = {sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT}
 
@@ -206,7 +208,6 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
           integrity check (also raised if the check fails after loading, in which
           case the stash is loaded back).
         :raises DumpfileDialectError: If `file` was made by another database.
-        :raises UnidentifiedDumpFileError: If the type of `file` is unknown.
         :raises IncompatibleSchemaError: If `file` lacks columns the app needs.
         :raises DatabaseBusyError: If the database stays locked. Nothing is changed.
         """
