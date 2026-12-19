@@ -26,7 +26,7 @@ class DumpType(StrEnum):
 
 _DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
     # binary
-    (b"SQLite format 3\x00", DumpType.SQLTIE),
+    (b"SQLite format 3\x00", DumpType.SQLITE),
     (b"PGDMP", DumpType.POSTGRESQL),
     (b"\x1f\x8b", DumpType.GZIP),
     # text
