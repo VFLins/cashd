@@ -179,10 +179,13 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             size = dump.stat().st_size
             if not force and size <= self.cfg.get(DBSize):
                 return failed
-            backup_places = set(self.cfg.get(BackupPlaces) + [self.backup_dir])
+            backup_places = set(
+                Path(file)
+                for file in self.cfg.get(BackupPlaces) + [self.backup_dir]
+            )
             for place in backup_places:
                 try:
-                    self._copy_atomic(dump, Path(place))
+                    self._copy_atomic(dump, place)
                 except OSError:
                     logger.exception(f"Could not save the backup in {str(place)!r}")
                     failed.append(str(place))

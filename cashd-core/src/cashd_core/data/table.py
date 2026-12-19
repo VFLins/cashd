@@ -142,7 +142,7 @@ class Transaction(DecBase):
 
     def __repr__(self):
         Id = self.Id
-        Valor = Decimal(self.Valor / 100)
+        Valor = f"{self.Valor / 100:.2f}"
         DataTransac = self.DataTransac
         return f"<cashd transaction {Id=}, {DataTransac=}, {Valor=}>"
 

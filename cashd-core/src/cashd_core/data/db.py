@@ -2,7 +2,7 @@ from collections.abc import Callable
 from inspect import isroutine
 from typing import Concatenate, ParamSpec, TypeVar, overload
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, MetaData, create_engine
 from sqlalchemy.pool import StaticPool
 
 from .repo import TableRepo
@@ -18,12 +18,28 @@ EngineObjParams = ParamSpec("EngineObjParams")
 
 class DB:
     def __init__(self, url: str):
-        self.url = url
-        if url.lower().startswith("sqlite"):
-            self.engine = self.get_sqlite_engine(url)
-        else:
-            raise NotImplementedError(f"No handler available for database {url=}")
-        DecBase.metadata.create_all(self.engine)
+        self._url = url
+        self._engine = self.get_sqlite_engine(url)
+        self._metadata = DecBase.metadata
+        self._metadata.create_all(self.engine)
+
+    @property
+    def url(self) -> str:
+        return self._url
+
+    @url.setter
+    def url(self, value: str):
+        self._url = value
+        self._engine = self.get_sqlite_engine(value)
+        self.metadata.create_all(self.engine)
+
+    @property
+    def engine(self) -> Engine:
+        return self._engine
+
+    @property
+    def metadata(self) -> MetaData:
+        return self._metadata
 
     @staticmethod
     def get_sqlite_engine(url: str) -> Engine:

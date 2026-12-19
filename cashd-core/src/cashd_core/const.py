@@ -4,8 +4,8 @@ from sys import platform
 from typing import TYPE_CHECKING
 
 from cashd_core.data import DB
-
-from build.lib.cashd_core.prefs import DB_FILE
+from cashd_core.conf import ConfigRepo
+from cashd_core.backup import get_backup
 
 
 if TYPE_CHECKING:
@@ -131,14 +131,23 @@ class CashdEnv:
         log_dir: Path | None = None,
     ):
         self._db_url = db_url
-        self._db = DB(db_url)
+        self._db = DB(self.db_url)
+        self._cfg = ConfigRepo(self.config_dir, self.log_dir)
+        self._bkp = get_backup(
+            engine=self.db.engine,
+            cfg=self.cfg,
+            metadata=self.db.metadata,
+            backup_dir=self.backup_dir,
+            stash_dir=self.data_dir,
+            timeout=5.0,
+        )
         self._cashd_dir = cashd_dir
         self._config_dir = config_dir
         self._log_dir = log_dir
         self.ensure_dirs()
 
     @property
-    def db(self):
+    def db(self) -> DB:
         return self._db
 
     @db.setter
@@ -156,13 +165,21 @@ class CashdEnv:
         raise Warning("`db` and `db_url` should not be set directly, use `change_db`.")
 
     @property
+    def cfg(self) -> ConfigRepo:
+        return self._cfg
+
+    @property
+    def bkp(self) -> BackupProtocol:
+        return self._bkp
+
+    @property
     def cashd_dir(self) -> Path:
         if self._cashd_dir is not None:
             return self._cashd_dir
         if platform == "win32":
-            return Path.home().joinpath("AppData", "Local", "Cashd")
+            return Path.home() / "AppData" / "Local" / "Cashd"
         else:
-            return Path.home().joinpath(".local", "share", "Cashd")
+            return Path.home() / ".local" / "share" / "Cashd"
 
     @cashd_dir.setter
     def cashd_dir(self, value: Path | None):
@@ -180,6 +197,7 @@ class CashdEnv:
     @config_dir.setter
     def config_dir(self, value: Path | None):
         self._config_dir = value
+        self.cfg.config_dir = self.config_dir
 
     @property
     def log_dir(self) -> Path:
@@ -193,6 +211,7 @@ class CashdEnv:
     @log_dir.setter
     def log_dir(self, value: Path | None):
         self._log_dir = value
+        self.cfg.log_dir = self.log_dir
 
     @property
     def backup_log_file(self) -> Path:
@@ -226,8 +245,16 @@ class CashdEnv:
             dir.mkdir(exist_ok=True, parents=True)
 
     def change_db(self, url: str):
-        self._db.__init__(url)
+        self.db.url = url # also uptades db engine
         self._url = url
+        self._bkp = get_backup(
+            engine=self.db.engine,
+            cfg=self.cfg,
+            metadata=self.db.metadata,
+            backup_dir=self.backup_dir,
+            stash_dir=self.data_dir,
+            timeout=5.0,
+        )
 
     def sys_dark_mode(self) -> bool:
         """Detects if dark mode is currently enabled in the OS.

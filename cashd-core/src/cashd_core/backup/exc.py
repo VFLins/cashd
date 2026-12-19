@@ -12,10 +12,6 @@ class InvalidDumpFileError(FileNotFoundError):
     """Raised when a tryng to load an invalid database backup file."""
 
 
-class UnidentifiedDumpFileError(IOError):
-    """Raised when cannot determine the type of dumpfile."""
-
-
 class IncompatibleSchemaError(TypeError):
     """Raised when schema is incompatible with Cashd's database schema."""
 
