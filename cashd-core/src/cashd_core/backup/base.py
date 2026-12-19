@@ -17,7 +17,7 @@ from .io import logger
 
 class DumpType(StrEnum):
     UNKNOWN = auto()
-    SQLTIE = auto()
+    SQLITE = auto()
     SQLITE_SQL = auto()
     MYSQL = auto()
     POSTGRESQL = auto()
