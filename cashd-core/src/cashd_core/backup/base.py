@@ -158,13 +158,20 @@ class BackupIOMixin:
 
         :param file: File to be copied.
         :param directory: Place where the copy will be created.
-        :param create: Indicates if should create `directory` if it does not exist.
 
+        :raises OSError: If the copy is not completed.
+        :raises NotADirectoryError: If `directory` is not an existing directory.
+        :raises FileNotFoundError: If `file` is not an existing file.
         :return: `Path` object pointing to the copy.
         """
-        directory.mkdir(parents=True, exist_ok=True)
         if not directory.is_dir():
-            raise NotADirectoryError(f"{str(directory)!r} is not a directory.")
+            msg = f"Attempted copy to {dir} failed, not a directory."
+            logger.error(msg)
+            raise NotADirectoryError(msg)
+        if not file.is_file():
+            msg = f"Attempted copy of {file} failed, not a file."
+            logger.error(msg)
+            raise FileNotFoundError(msg)
         final = directory.resolve() / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
         part = final.with_name(final.name + ".part")
         try:

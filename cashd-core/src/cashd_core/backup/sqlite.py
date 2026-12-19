@@ -16,7 +16,6 @@ from .exc import (
     DumpfileDialectError,
     IncompatibleSchemaError,
     InvalidDumpFileError,
-    UnidentifiedDumpFileError,
 )
 from .io import logger
 
@@ -158,6 +157,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         """
         failed: list[str] = []
         dump = self.create_dump()
+        self.backup_dir.mkdir(exist_ok=True) # ensure when creating backups
         try:
             integrity, _ = self._inspect(dump, schema=False)
             if integrity:
