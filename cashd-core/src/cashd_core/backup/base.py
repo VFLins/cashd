@@ -153,7 +153,7 @@ class BackupIOMixin:
     def _dump_to(self, directory: Path):...
     """Create a dumpfile in `directory`."""
 
-    def _copy_atomic(self, file: Path, directory: Path, *, create: bool) -> Path:
+    def _copy_atomic(self, file: Path, directory: Path) -> Path:
         """Copy through a `.part` file, so a failed copy never looks like a backup.
 
         :param file: File to be copied.
@@ -162,8 +162,7 @@ class BackupIOMixin:
 
         :return: `Path` object pointing to the copy.
         """
-        if create:
-            directory.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(parents=True, exist_ok=True)
         if not directory.is_dir():
             raise NotADirectoryError(f"{str(directory)!r} is not a directory.")
         final = directory.resolve() / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
@@ -177,22 +176,6 @@ class BackupIOMixin:
             part.unlink(missing_ok=True) # unlink only if failed
             raise
         return final
-
-    def _places(self, bkp_dir: Path, bkp_places: list[Path]) -> list[tuple[Path, bool]]:
-        """Backup places without repeats, as `(path, may_be_created)`.
-
-        :param bkp_dir: Cashd's default place for backups.
-        :param bkp_places: User-defined backup directories.
-        """
-        places, seen = [], set()
-        candidates = [(bkp_dir, True)]
-        candidates += [(Path(p), False) for p in bkp_places if str(p) != ""]
-        for path, create in candidates:
-            key = path.resolve()
-            if key not in seen:
-                seen.add(key)
-                places.append((path, create))
-        return places
 
     def _stash(self, stash_dir: Path) -> Path:
         """Create a safety dump of the live database before replacing it."""

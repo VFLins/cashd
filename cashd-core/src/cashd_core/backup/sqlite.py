@@ -10,7 +10,7 @@ from sqlalchemy import Connection
 
 from cashd_core.conf import BackupPlaces, DBSize
 
-from .base import BackupIOMixin, BackupProtocol, _quote, identify_dumpfile
+from .base import BackupIOMixin, BackupProtocol, DumpType, _quote, identify_dumpfile
 from .exc import (
     DatabaseBusyError,
     DumpfileDialectError,
@@ -29,7 +29,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
     transactional when used to restore: if it fails, the live database is unchanged.
     """
 
-    dialect: ClassVar[str] = "sqlite"
+    dialect: ClassVar[str] = DumpType.SQLTIE
     extension: ClassVar[str] = ".db"
 
     @staticmethod
@@ -81,23 +81,22 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             return False
 
     def _check_dialect(self, file: Path) -> None:
+        """Raises `DumpfileDialectError` if `file` dialect is not compatible."""
         kind = identify_dumpfile(file)
         if kind == self.dialect:
             return
-        if kind is None:
-            raise UnidentifiedDumpFileError(f"Cannot identify the type of {str(file)!r}.")
-        if kind == "gzip":
-            raise UnidentifiedDumpFileError("Compressed dumpfiles are not supported.")
-        if kind == "sqlite-sql":
-            raise InvalidDumpFileError("SQL text dumps are not supported, expected a SQLite database file.")
-        msg = f"{str(file)!r} is a {kind} dumpfile, it cannot be loaded into a {self.dialect} database."
+        msg = (
+            f"{str(file)!r} is a {kind} dumpfile, it cannot be loaded into a "
+            f"{self.dialect} database."
+        )
         logger.error(msg)
         raise DumpfileDialectError(msg)
 
     def _inspect(self, file: Path, *, schema: bool = True) -> tuple[list[str], list[str]]:
         """Open `file` (a copy, never the original) and return `(integrity, schema)`
         problems. Tables that are missing are not a problem, they are created after
-        loading; missing columns are."""
+        loading; missing columns are.
+        """
         con = None
         try:
             con = sqlite3.connect(f"{file.resolve().as_uri()}?mode=rw", uri=True, timeout=1.0)
@@ -127,9 +126,10 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
                 con.close()
 
     def _check_live(self) -> None:
+        """Check integrity of the live database."""
         with self.engine.connect() as conn:
             result = self._raw(conn).execute("PRAGMA quick_check(1)").fetchone()
-        if result is None or result[0] != "ok":
+        if (result is None) or (result[0] != "ok"):
             raise InvalidDumpFileError("The database failed its integrity check after loading.")
 
     def create_dump(self) -> Path:
@@ -147,7 +147,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         return integrity + schema
 
     def create(self, force: bool = False) -> list[str]:
-        """Creates a dumpfile of the database's current state and copies it into the
+        """Create a dumpfile of the database's current state and copies it into the
         backup directory and the places listed in `BackupPlaces`.
 
         :param force: `False`: only when the dumpfile is bigger (bytes) than `DBSize`.
@@ -167,17 +167,14 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             size = dump.stat().st_size
             if not force and size <= self.cfg.get(DBSize):
                 return failed
-            copied = 0
-            backup_places = self.cfg.get(BackupPlaces)
-            for place, create in self._places(self.backup_dir, backup_places):
+            backup_places = set(self.cfg.get(BackupPlaces) + [self.backup_dir])
+            for place in backup_places:
                 try:
-                    self._copy_atomic(dump, place, create=create)
+                    self._copy_atomic(dump, Path(place))
                 except OSError:
                     logger.exception(f"Could not save the backup in {str(place)!r}")
                     failed.append(str(place))
-                else:
-                    copied += 1
-            if copied:
+            if len(backup_places) > len(failed):
                 self.cfg.set(DBSize, size)
             if failed:
                 logger.error(f"Failed to perform backup to some destinations: {failed}")
