@@ -1,18 +1,13 @@
 from collections.abc import Callable
 from inspect import isroutine
-from pathlib import Path
 from typing import Concatenate, ParamSpec, TypeVar, overload
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.pool import StaticPool
 
-from cashd_core import const
-
 from .repo import TableRepo
 from .source.base import _DataSource
 from .table import DecBase
-
-DB_URL = f"sqlite:///{Path(const.DATA_DIR, 'database.db')}"
 
 EngineObj = TypeVar("EngineObj", bound=type[TableRepo] | type[_DataSource])
 """Generic object type that uses a ``sqlalchemy.Engine`` as first init param."""
@@ -22,7 +17,7 @@ EngineObjParams = ParamSpec("EngineObjParams")
 
 
 class DB:
-    def __init__(self, url: str = DB_URL):
+    def __init__(self, url: str):
         self.url = url
         if url.lower().startswith("sqlite"):
             self.engine = self.get_sqlite_engine(url)

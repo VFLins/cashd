@@ -3,7 +3,7 @@ from typing import Generic, TypeVar
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
-from cashd_core import backup
+from cashd_core.backup import get_backup
 from cashd_core.conf import (
     BackupOnTransaction,
     ConfigRepo,
