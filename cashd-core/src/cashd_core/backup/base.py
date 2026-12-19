@@ -24,8 +24,8 @@ class DumpType(StrEnum):
     GZIP = auto()
 
 
-_DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...]= (
-    #binary
+_DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
+    # binary
     (b"SQLite format 3\x00", DumpType.SQLTIE),
     (b"PGDMP", DumpType.POSTGRESQL),
     (b"\x1f\x8b", DumpType.GZIP),
@@ -150,7 +150,8 @@ class BackupIOMixin:
     dialect: ClassVar[str]
     extension: ClassVar[str]
 
-    def _dump_to(self, directory: Path):...
+    def _dump_to(self, directory: Path): ...
+
     """Create a dumpfile in `directory`."""
 
     def _copy_atomic(self, file: Path, directory: Path) -> Path:
@@ -172,15 +173,20 @@ class BackupIOMixin:
             msg = f"Attempted copy of {file} failed, not a file."
             logger.error(msg)
             raise FileNotFoundError(msg)
-        final = directory.resolve() / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
+        final = (
+            directory.resolve()
+            / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
+        )
         part = final.with_name(final.name + ".part")
         try:
             copyfile(file, part)
             if part.stat().st_size != file.stat().st_size:
-                raise OSError(f"Incomplete copy of {str(file)!r} to {str(directory)!r}.")
+                raise OSError(
+                    f"Incomplete copy of {str(file)!r} to {str(directory)!r}."
+                )
             part.replace(final)
         except BaseException:
-            part.unlink(missing_ok=True) # unlink only if failed
+            part.unlink(missing_ok=True)  # unlink only if failed
             raise
         return final
 
@@ -193,7 +199,7 @@ class BackupIOMixin:
             self._dump_to(part)
             part.replace(final)
         except BaseException:
-            logger.exception(f"Could no create stash file {str(final)!r}")
+            logger.exception(f"Could not create stash file {str(final)!r}")
             part.unlink(missing_ok=True)
             raise
         logger.info(f"Stash of the live database created at {str(final)!r}")
@@ -212,9 +218,7 @@ class BackupIOMixin:
         return path
 
     @contextmanager
-    def _temporary_copy(
-        self, file: Path, *, prefix: str, name: str
-    ) -> Generator[Path]:
+    def _temporary_copy(self, file: Path, *, prefix: str, name: str) -> Generator[Path]:
         """Yield a private temporary copy of a dumpfile and always clean it up."""
         with TemporaryDirectory(prefix=prefix) as tmp:
             copied = Path(tmp) / name
