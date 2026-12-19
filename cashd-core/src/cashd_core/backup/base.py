@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
@@ -12,7 +13,8 @@ from sqlalchemy import Engine, MetaData
 from cashd_core.conf import ConfigRepo
 
 from .exc import InvalidDumpFileError, UnsupportedDatabaseError
-from .io import logger
+
+logger = logging.getLogger(__name__)
 
 
 class DumpType(StrEnum):
@@ -44,6 +46,20 @@ def _quote(name: str) -> str:
 
 def _timestamp() -> str:
     return datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
+
+
+def get_logger(log_file: Path):
+    logger = logging.getLogger(__name__)
+    logger.setLevel(logging.DEBUG)
+    logger.propagate = False
+
+    log_fmt = logging.Formatter("%(asctime)s :: %(levelname)s %(message)s")
+    log_handler = logging.FileHandler(log_file)
+    log_handler.setLevel(logging.DEBUG)
+    log_handler.setFormatter(log_fmt)
+
+    logger.addHandler(log_handler)
+    return logger
 
 
 def identify_dumpfile(file: str | Path) -> DumpType:
