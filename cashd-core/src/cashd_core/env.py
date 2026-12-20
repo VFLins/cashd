@@ -155,6 +155,7 @@ class CashdEnv:
             cfg=self.cfg,
             metadata=self.db.metadata,
             backup_dir=self.backup_dir,
+            log_dir=self.log_dir,
             stash_dir=self.data_dir,
             timeout=5.0,
         )
