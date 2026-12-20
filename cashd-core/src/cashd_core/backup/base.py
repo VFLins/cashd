@@ -182,7 +182,7 @@ class BackupIOMixin:
         :return: `Path` object pointing to the copy.
         """
         if not directory.is_dir():
-            msg = f"Attempted copy to {dir} failed, not a directory."
+            msg = f"Attempted copy to {directory} failed, not a directory."
             logger.error(msg)
             raise NotADirectoryError(msg)
         if not file.is_file():
