@@ -456,9 +456,7 @@ class SettingsHandler:
             )
 
         except Exception as err:
-            self.logger.error(
-                f"Erro escrevendo [{sect}] {key}={val}: {err}"
-            )
+            self.logger.error(f"Erro escrevendo [{sect}] {key}={val}: {err}")
             raise
 
     def _read(

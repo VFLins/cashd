@@ -7,7 +7,6 @@ from sys import platform
 import subprocess
 import os
 
-
 # readonly resources directory
 RESOURCES_DIR = Path(__file__).resolve().parent / "resources"
 

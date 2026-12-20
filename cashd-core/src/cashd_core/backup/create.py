@@ -45,6 +45,7 @@ def backup_database(engine: Engine) -> Path:
     logger.error(msg)
     raise NotImplementedDumpfileCreationError(msg)
 
+
 def create(
     engine: Engine,
     force: bool = False,
@@ -83,4 +84,4 @@ def create(
         dumpfile.unlink(missing_ok=True)
         dumpfile.parent.rmdir()
         if erroed:
-           logger.error(f"Failed to perform backup to some destinations: {erroed}")
+            logger.error(f"Failed to perform backup to some destinations: {erroed}")

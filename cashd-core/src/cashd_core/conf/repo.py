@@ -43,6 +43,7 @@ def _file_lock(path: Path):
 @dataclass
 class _CachedParser:
     """Saves in memory a parser and the last time it was read."""
+
     parser: ConfigParser
     mtime: int | None
 

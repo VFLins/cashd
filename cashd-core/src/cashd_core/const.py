@@ -1,4 +1,3 @@
-
 MAIN_WINDOW_SIZE = (660, 560)
 NA_VALUE = "N/D"
 MAX_ALLOWED_VALUE = 99999999
@@ -104,4 +103,3 @@ DDD = (
     98,
     99,  # Maranhão
 )
-

@@ -182,8 +182,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             if not force and size <= self.cfg.get(DBSize):
                 return failed
             backup_places = set(
-                Path(file)
-                for file in self.cfg.get(BackupPlaces) + [self.backup_dir]
+                Path(file) for file in self.cfg.get(BackupPlaces) + [self.backup_dir]
             )
             for place in backup_places:
                 try:

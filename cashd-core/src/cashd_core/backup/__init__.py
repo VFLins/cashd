@@ -37,4 +37,11 @@ def get_backup(
         msg = f"No backup implementation for {name!r} databases."
         logger.error(msg)
         raise UnsupportedDatabaseError(msg) from None
-    return factory(engine, cfg, backup_dir=backup_dir, metadata=metadata, stash_dir=stash_dir, timeout=timeout)
+    return factory(
+        engine,
+        cfg,
+        backup_dir=backup_dir,
+        metadata=metadata,
+        stash_dir=stash_dir,
+        timeout=timeout,
+    )
