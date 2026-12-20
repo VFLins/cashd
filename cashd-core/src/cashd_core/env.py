@@ -2,16 +2,15 @@ import subprocess
 from pathlib import Path
 from sys import platform
 
-from cashd_core.data import CustomerRepo, DB, TransactionRepo
+from cashd_core.backup import BackupProtocol, get_backup
 from cashd_core.conf import (
     BackupOnTransaction,
     ConfigRepo,
     TransactionsPerBackup,
     TransactionsToBackup,
 )
-from cashd_core.backup import get_backup
-from cashd_core.backup import BackupProtocol, get_backup
-from cashd_core.conf import ConfigRepo
+from cashd_core.data import CustomerRepo, DB, TransactionRepo
+from cashd_core.log import FileLog
 
 
 class CashdEnv:
@@ -43,6 +42,7 @@ class CashdEnv:
             metadata=self.db.metadata,
             backup_dir=self.backup_dir,
             stash_dir=self.data_dir,
+            log_dir=self.log_dir,
             timeout=5.0,
         )
 
@@ -99,10 +99,6 @@ class CashdEnv:
     def log_dir(self, value: Path | None):
         self._log_dir = value
         self.cfg.log_dir = self.log_dir
-
-    @property
-    def backup_log_file(self) -> Path:
-        return self.log_dir / "backup.log"
 
     @property
     def data_dir(self) -> Path:

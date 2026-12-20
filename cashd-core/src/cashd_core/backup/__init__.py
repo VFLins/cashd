@@ -4,12 +4,10 @@ from pathlib import Path
 from sqlalchemy import Engine, MetaData
 
 from cashd_core.conf import ConfigRepo
+from cashd_core.log import FileLog
 
 from .base import BackupProtocol
-from .create import create as create
 from .exc import UnsupportedDatabaseError
-from .io import logger
-from .restore import load as load
 from .sqlite import BackupSQLite
 
 _IMPLEMENTATIONS: dict[str, Callable[..., BackupProtocol]] = {
@@ -21,8 +19,9 @@ def get_backup(
     engine: Engine,
     cfg: ConfigRepo,
     *,
-    backup_dir: str | Path,
     metadata: MetaData,
+    backup_dir: str | Path,
+    log_dir: str | Path,
     stash_dir: str | Path | None = None,
     timeout: float = 5.0,
 ) -> BackupProtocol:
@@ -30,7 +29,9 @@ def get_backup(
 
     :raises UnsupportedDatabaseError: If there is none.
     """
+    backup_dir, log_dir = Path(backup_dir), Path(log_dir)
     name = engine.dialect.name
+    logger = FileLog(log_dir / "backup.log")
     try:
         factory = _IMPLEMENTATIONS[name]
     except KeyError:
@@ -40,8 +41,10 @@ def get_backup(
     return factory(
         engine,
         cfg,
-        backup_dir=backup_dir,
         metadata=metadata,
+        backup_dir=backup_dir,
+        log_dir=log_dir,
         stash_dir=stash_dir,
         timeout=timeout,
     )
+

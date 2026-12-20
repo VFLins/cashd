@@ -11,6 +11,7 @@ from typing import ClassVar, Protocol, runtime_checkable
 from sqlalchemy import Engine, MetaData
 
 from cashd_core.conf import ConfigRepo
+from cashd_core.log import FileLog
 
 from .exc import InvalidDumpFileError, UnsupportedDatabaseError
 
@@ -103,13 +104,18 @@ class BackupProtocol(Protocol):
     timeout: float
     """Seconds to wait for a locked database before giving up."""
 
+    log: FileLog
+    """Logger owned by this instance."""
+
+
     def __init__(
         self,
         engine: Engine,
         cfg: ConfigRepo,
         *,
-        backup_dir: Path,
         metadata: MetaData,
+        backup_dir: Path,
+        log_dir: Path,
         stash_dir: Path | None = None,
         timeout: float = 5.0,
     ):
@@ -132,6 +138,7 @@ class BackupProtocol(Protocol):
         self.stash_dir = Path(stash_dir) if stash_dir is not None else self.backup_dir
         self.metadata = metadata
         self.timeout = timeout
+        self.log = FileLog(log_dir / "backup.log")
 
     def create_dump(self) -> Path:
         """Write a consistent dumpfile of the live database in a new temporary

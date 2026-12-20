@@ -1,6 +1,5 @@
 import sqlite3
 import time
-import logging
 from collections.abc import Callable
 from pathlib import Path
 from shutil import rmtree
@@ -19,7 +18,6 @@ from .exc import (
     InvalidDumpFileError,
 )
 
-logger = logging.getLogger(__name__)
 
 _INVALID_CODES = {sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT}
 
@@ -33,12 +31,11 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
     dialect: ClassVar[str] = DumpType.SQLITE
     extension: ClassVar[str] = ".db"
 
-    @staticmethod
-    def _raw(conn: Connection) -> sqlite3.Connection:
+    def _raw(self, conn: Connection) -> sqlite3.Connection:
         raw = conn.connection.driver_connection
         if not isinstance(raw, sqlite3.Connection):
             msg = "Could not get a sqlite3 connection from the engine."
-            logger.error(msg)
+            self.log.error(msg)
             raise TypeError(msg)
         return raw
 
@@ -90,7 +87,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             f"{str(file)!r} is a {kind} dumpfile, it cannot be loaded into a "
             f"{self.dialect} database."
         )
-        logger.error(msg)
+        self.log.error(msg)
         raise DumpfileDialectError(msg)
 
     def _inspect(
@@ -175,7 +172,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             integrity, _ = self._inspect(dump, schema=False)
             if integrity:
                 msg = f"The live database failed its integrity check: {integrity[:3]}"
-                logger.error(msg)
+                self.log.error(msg)
                 raise InvalidDumpFileError(msg)
             size = dump.stat().st_size
             if not force and size <= self.cfg.get(DBSize):
@@ -189,12 +186,12 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
                         self.backup_dir.mkdir(parents=True, exist_ok=True)
                     self._copy_atomic(dump, place)
                 except OSError:
-                    logger.exception(f"Could not save the backup in {str(place)!r}")
+                    self.log.exception(f"Could not save the backup in {str(place)!r}")
                     failed.append(str(place))
             if len(backup_places) > len(failed):
                 self.cfg.set(DBSize, size)
             if failed:
-                logger.error(f"Failed to perform backup to some destinations: {failed}")
+                self.log.error(f"Failed to perform backup to some destinations: {failed}")
             return failed
         finally:
             rmtree(dump.parent, ignore_errors=True)
@@ -239,13 +236,13 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
                 self.metadata.create_all(self.engine)  # tables missing in older dumps
                 self._check_live()
             except BaseException:
-                logger.error(
+                self.log.error(
                     "Integrity compromised while loading a backup, loading the stash back..."
                 )
                 try:
                     self._load_from(stash)
                 except Exception:
-                    logger.exception(
+                    self.log.exception(
                         f"Could not load the stash back, it is kept at {str(stash)!r}"
                     )
                 raise
