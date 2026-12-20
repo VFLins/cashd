@@ -171,7 +171,6 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         """
         failed: list[str] = []
         dump = self.create_dump()
-        self.backup_dir.mkdir(exist_ok=True)  # ensure when creating backups
         try:
             integrity, _ = self._inspect(dump, schema=False)
             if integrity:
@@ -186,6 +185,8 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             )
             for place in backup_places:
                 try:
+                    if place == self.backup_dir:
+                        self.backup_dir.mkdir(parents=True, exist_ok=True)
                     self._copy_atomic(dump, place)
                 except OSError:
                     logger.exception(f"Could not save the backup in {str(place)!r}")
