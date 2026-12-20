@@ -1,4 +1,3 @@
-import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
@@ -14,8 +13,6 @@ from cashd_core.conf import ConfigRepo
 from cashd_core.log import FileLog
 
 from .exc import InvalidDumpFileError, UnsupportedDatabaseError
-
-logger = logging.getLogger(__name__)
 
 
 class DumpType(StrEnum):
@@ -49,21 +46,7 @@ def _timestamp() -> str:
     return datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
 
 
-def get_logger(log_file: Path):
-    logger = logging.getLogger(__name__)
-    logger.setLevel(logging.DEBUG)
-    logger.propagate = False
-
-    log_fmt = logging.Formatter("%(asctime)s :: %(levelname)s %(message)s")
-    log_handler = logging.FileHandler(log_file)
-    log_handler.setLevel(logging.DEBUG)
-    log_handler.setFormatter(log_fmt)
-
-    logger.addHandler(log_handler)
-    return logger
-
-
-def identify_dumpfile(file: str | Path) -> DumpType:
+def identify_dumpfile(file: str | Path, log: FileLog) -> DumpType:
     """Guess which database produced `file`, reading only its first bytes.
 
     :returns: A `DumpType` enum.
@@ -74,7 +57,7 @@ def identify_dumpfile(file: str | Path) -> DumpType:
             head = f.read(512)
     except (FileNotFoundError, IsADirectoryError) as err:
         msg = f"{str(file)!r} does not exist or is not a file."
-        logger.exception(msg)
+        log.exception(msg)
         raise FileNotFoundError(msg) from err
     for signature, name in _DUMP_SIGNATURES:
         if signature in head:
@@ -134,8 +117,10 @@ class BackupProtocol(Protocol):
             )
         self.engine = engine
         self.cfg = cfg
-        self.backup_dir = Path(backup_dir)
+        self.backup_dir = backup_dir
         self.stash_dir = Path(stash_dir) if stash_dir is not None else self.backup_dir
+        for directory in [backup_dir, log_dir, self.stash_dir]:
+            directory.mkdir(parents=True, exist_ok=True)
         self.metadata = metadata
         self.timeout = timeout
         self.log = FileLog(log_dir / "backup.log")
@@ -172,6 +157,7 @@ class BackupIOMixin:
 
     dialect: ClassVar[str]
     extension: ClassVar[str]
+    log: FileLog
 
     def _dump_to(self, directory: Path): ...
 
@@ -190,11 +176,11 @@ class BackupIOMixin:
         """
         if not directory.is_dir():
             msg = f"Attempted copy to {directory} failed, not a directory."
-            logger.error(msg)
+            self.log.error(msg)
             raise NotADirectoryError(msg)
         if not file.is_file():
             msg = f"Attempted copy of {file} failed, not a file."
-            logger.error(msg)
+            self.log.error(msg)
             raise FileNotFoundError(msg)
         final = (
             directory.resolve()
@@ -222,10 +208,10 @@ class BackupIOMixin:
             self._dump_to(part)
             part.replace(final)
         except BaseException:
-            logger.exception(f"Could not create stash file {str(final)!r}")
+            self.log.exception(f"Could not create stash file {str(final)!r}")
             part.unlink(missing_ok=True)
             raise
-        logger.info(f"Stash of the live database created at {str(final)!r}")
+        self.log.info(f"Stash of the live database created at {str(final)!r}")
         return final
 
     @staticmethod

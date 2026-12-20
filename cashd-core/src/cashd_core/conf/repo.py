@@ -92,9 +92,11 @@ class ConfigRepo:
             cfg.get(WaitTime) -> 30
         """
         self.config_dir, self.log_dir = Path(config_dir), Path(log_dir)
+        for directory in [self.config_dir, self.log_dir]:
+            directory.mkdir(parents=True, exist_ok=True)
         self._cache: dict[Path, _CachedParser] = {}
         self._lock = RLock()
-        self.log = FileLog(log_dir / "config.log")
+        self.log = FileLog(self.log_dir / "config.log")
 
     def _path(self, option: type[Option]):
         return self.config_dir / f"{option.file}.ini"

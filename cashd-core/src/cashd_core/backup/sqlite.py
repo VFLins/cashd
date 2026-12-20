@@ -80,7 +80,7 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
 
     def _check_dialect(self, file: Path) -> None:
         """Raises `DumpfileDialectError` if `file` dialect is not compatible."""
-        kind = identify_dumpfile(file)
+        kind = identify_dumpfile(file, self.log)
         if kind == self.dialect:
             return
         msg = (
