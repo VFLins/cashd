@@ -30,6 +30,7 @@ class DB:
     @url.setter
     def url(self, value: str):
         self._url = value
+        self._engine.dispose()
         self._engine = self.get_sqlite_engine(value)
         self.metadata.create_all(self.engine)
 
@@ -66,4 +67,5 @@ class DB:
         """
         if isinstance(object, type) or isroutine(object):
             return object(self.engine, *args, **kwargs)
-        return object.__init__(self.engine, *args, **kwargs)
+        object.__init__(self.engine, *args, **kwargs)
+        return object
