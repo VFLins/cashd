@@ -71,20 +71,13 @@ class CashdEnv:
     def cashd_dir(self) -> Path:
         if self._cashd_dir is not None:
             return self._cashd_dir
-        if platform == "win32":
-            return Path.home() / "AppData" / "Local" / "Cashd"
-        else:
-            return Path.home() / ".local" / "share" / "Cashd"
-
-    @cashd_dir.setter
-    def cashd_dir(self, value: Path | None):
-        self._cashd_dir = value
+        return self.DEFAULT_HOME
 
     @property
     def config_dir(self) -> Path:
         if self._config_dir is not None:
             return self._config_dir
-        if platform == "win32":
+        if (self.cashd_dir != self.DEFAULT_HOME) or (platform == "win32"):
             return self.cashd_dir / "configs"
         else:
             return Path.home() / ".config" / "Cashd"
@@ -98,7 +91,7 @@ class CashdEnv:
     def log_dir(self) -> Path:
         if self._log_dir is not None:
             return self._log_dir
-        if platform == "win32":
+        if (self.cashd_dir != self.DEFAULT_HOME) or (platform == "win32"):
             return self.cashd_dir / "logs"
         else:
             return Path.home() / ".local" / "state" / "Cashd" / "logs"
