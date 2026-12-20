@@ -151,8 +151,8 @@ class CashdEnv:
             dir.mkdir(exist_ok=True, parents=True)
 
     def change_db(self, url: str):
-        self.db.url = url # also uptades db engine
-        self._url = url
+        self.db.url = url  # also uptades db engine
+        self._db_url = url
         self._bkp = get_backup(
             engine=self.db.engine,
             cfg=self.cfg,
