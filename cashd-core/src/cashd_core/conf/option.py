@@ -35,7 +35,6 @@ class Option(Generic[OptionT]):
 
     @classmethod
     def on_set(cls, cfg: ConfigRepo): ...
-
     """Callback when the value of this option is set."""
 
     def __init_subclass__(cls, **kwargs):

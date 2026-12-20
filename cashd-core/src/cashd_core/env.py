@@ -98,7 +98,8 @@ class CashdEnv:
     @log_dir.setter
     def log_dir(self, value: Path | None):
         self._log_dir = value
-        self.cfg.log_dir = self.log_dir
+        self.cfg.log.set_dir(self.log_dir)
+        self.bkp.log.set_dir(self.log_dir)
 
     @property
     def data_dir(self) -> Path:

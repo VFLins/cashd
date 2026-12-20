@@ -19,14 +19,14 @@ class FileLog:
     :param level: Entries below this level are ignored.
     """
 
-    def __init__(self, file: str | Path | None, *, level: int = DEBUG):
-        self.file = Path(file) if file is not None else None
+    def __init__(self, file: Path, *, level: int = DEBUG):
+        self.file = file
         self.level = level
         self._lock = Lock()  # one entry at a time among this instance's threads
 
     def log(self, level: int, msg: str, *args, exc_info=None):
         """Add an entry. Never raises: if the file cannot be written, warns in stderr."""
-        if self.file is None or level < self.level:
+        if level < self.level:
             return
         record = LogRecord(__name__, level, __file__, 0, msg, args, exc_info)
         try:
@@ -53,4 +53,8 @@ class FileLog:
     def exception(self, msg: str, *args):
         """Like `error`, adding the exception being handled."""
         self.log(ERROR, msg, *args, exc_info=sys.exc_info())
+
+    def set_dir(self, directory: Path):
+        """Change the directory where this logger writes, keeping the same file name."""
+        self.file = Path(directory, self.file.name)
 
