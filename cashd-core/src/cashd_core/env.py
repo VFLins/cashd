@@ -14,7 +14,6 @@ from cashd_core.backup import BackupProtocol, get_backup
 from cashd_core.conf import ConfigRepo
 
 
-
 class CashdEnv:
     """Serves all core functionality."""
 
@@ -120,6 +119,25 @@ class CashdEnv:
     @property
     def documents_dir(self) -> Path:
         return self.cashd_dir / "documents"
+
+    @property
+    def customers(self) -> CustomerRepo:
+        return CustomerRepo(engine=self.db.engine)
+
+    @property
+    def transactions(self) -> TransactionRepo:
+        return TransactionRepo(engine=self.db.engine, on_add=self._on_add_transaction)
+
+    def _on_add_transaction(self, obj):
+        bkp_on_transac = self.cfg.get(BackupOnTransaction)
+        remaining = self.cfg.get(TransactionsToBackup)
+        if bkp_on_transac and (remaining > 0):
+            self.cfg.set(TransactionsToBackup, remaining - 1)
+            return
+        if bkp_on_transac and (remaining == 0):
+            self.bkp.create(force=True)
+            default = self.cfg.get(TransactionsPerBackup)
+            self.cfg.set(TransactionsToBackup, default)
 
     def ensure_dirs(self):
         for dir in [

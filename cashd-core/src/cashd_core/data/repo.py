@@ -1,4 +1,4 @@
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Callable
 
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
@@ -146,18 +146,15 @@ class CustomerRepo(TableRepo[Customer]):
 
 class TransactionRepo(TableRepo[Transaction]):
     """Create a repository of Transaction data handlers."""
+
     table = Transaction
 
-    def __init__(self, engine: Engine, cfg: ConfigRepo):
-        super().__init__(engine=engine, cfg=cfg, table=None)
+    def __init__(
+        self, engine: Engine, on_add: Callable[Transaction, None] | None = None
+    ):
+        super().__init__(engine=engine, table=None)
+        self._on_add = on_add
 
-    def _after_add(self, obj: Transaction) -> None:
-        bkp_on_transac = self.cfg.get(BackupOnTransaction)
-        remaining = self.cfg.get(TransactionsToBackup)
-        if bkp_on_transac and (remaining > 0):
-            self.cfg.set(TransactionsToBackup, remaining - 1)
-            return
-        if bkp_on_transac and (remaining == 0):
-            backup.create(engine=self.engine, force=True, cfg=self.cfg)
-            default = self.cfg.get(TransactionsPerBackup)
-            self.cfg.set(TransactionsToBackup, default)
+    def _after_add(self, obj):
+        if self._on_add is not None:
+            return self._on_add(obj)
