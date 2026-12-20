@@ -52,20 +52,3 @@ class DB:
             options["connect_args"] = {"check_same_thread": False}
         return create_engine(url, **options)
 
-    @overload
-    def use(
-        self,
-        object: Callable[Concatenate[Engine, EngineObjParams], EngineObj],
-        *args: EngineObjParams.args,
-        **kwargs: EngineObjParams.kwargs,
-    ) -> EngineObj: ...
-    @overload
-    def use(self, object: EngineObj) -> EngineObj: ...
-    def use(self, object, *args, **kwargs):
-        """Create or reinitiate an engine object, passing this `DB` engine as first
-        argument.
-        """
-        if isinstance(object, type) or isroutine(object):
-            return object(self.engine, *args, **kwargs)
-        object.__init__(self.engine, *args, **kwargs)
-        return object
