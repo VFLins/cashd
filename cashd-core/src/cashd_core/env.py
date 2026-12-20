@@ -31,6 +31,11 @@ class CashdEnv:
         log_dir: Path | None = None,
     ):
         self._db_url = db_url
+        self._cashd_dir = cashd_dir
+        self._config_dir = config_dir
+        self._log_dir = log_dir
+        self.ensure_dirs()
+
         self._db = DB(self.db_url)
         self._cfg = ConfigRepo(self.config_dir, self.log_dir)
         self._bkp = get_backup(
@@ -41,28 +46,18 @@ class CashdEnv:
             stash_dir=self.data_dir,
             timeout=5.0,
         )
-        self._cashd_dir = cashd_dir
-        self._config_dir = config_dir
-        self._log_dir = log_dir
-        self.ensure_dirs()
 
     @property
     def db(self) -> DB:
+        """Database handler currently in use, should be updated via :attr:`change_db`."""
         return self._db
-
-    @db.setter
-    def db(self, value: str):
-        raise Warning("`db` and `db_url` should not be set directly, use `change_db`.")
 
     @property
     def db_url(self) -> str:
+        """Url of the database in use, should be updated via :attr:`change_db`."""
         if self._db_url is None:
             return f"sqlite:///{self.db_file}"
         return self._db_url
-
-    @db_url.setter
-    def db_url(self, value: str):
-        raise Warning("`db` and `db_url` should not be set directly, use `change_db`.")
 
     @property
     def cfg(self) -> ConfigRepo:
