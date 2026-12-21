@@ -17,7 +17,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from cashd_core import prefs
+from cashd_core.conf import ConfigRepo, RowsPerPage
+from cashd_core.data import DB
 
 from ..table import Customer
 
@@ -101,7 +102,8 @@ def query_currency(
 class _DataSource:
     def __init__(
         self,
-        engine: Engine,
+        db: DB,
+        cfg: ConfigRepo,
         select_stmt: Select,
         paginated: bool = True,
         searchable: bool = False,
@@ -139,14 +141,15 @@ class _DataSource:
 
         if paginated:
             self._current_page = 1
-            self._rows_per_page = prefs.settings.data_tables_rows_per_page
+            self._rows_per_page = self.cfg.get(RowsPerPage)
 
         if searchable:
             self._search_text = ""
             self.SEARCH_COLNAMES = search_colnames
 
         self.SELECT_STMT = select_stmt
-        self.ENGINE = engine
+        self.ENGINE = db.engine
+        self.cfg = cfg
         self._fetch_metadata()
 
     def _fetch_metadata(self, search_text: str = ""):
@@ -262,7 +265,7 @@ class _DataSource:
 
     @property
     def rows_per_page(self) -> int:
-        self._rows_per_page = prefs.settings.data_tables_rows_per_page
+        self._rows_per_page = self.cfg.get(RowsPerPage)
         return self._rows_per_page
 
     def fetch_next_page(self):

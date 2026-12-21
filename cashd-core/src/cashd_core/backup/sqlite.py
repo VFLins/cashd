@@ -16,7 +16,6 @@ from .exc import (
     DumpfileDialectError,
     IncompatibleSchemaError,
     InvalidDumpFileError,
-    UnidentifiedDumpFileError,
 )
 from .io import logger
 
