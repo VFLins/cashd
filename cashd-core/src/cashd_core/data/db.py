@@ -1,8 +1,6 @@
-from collections.abc import Callable
-from inspect import isroutine
-from typing import Concatenate, ParamSpec, TypeVar, overload
+from typing import ParamSpec, TypeVar
 
-from sqlalchemy import Engine, MetaData, create_engine, make_url, URL
+from sqlalchemy import URL, Engine, create_engine, make_url
 from sqlalchemy.pool import StaticPool
 
 from .repo import TableRepo
@@ -40,25 +38,23 @@ class DB:
     def engine(self) -> Engine:
         return self._engine
 
-    @property
-    def metadata(self) -> MetaData:
-        return self._metadata
-
-    @staticmethod
-    def get_engine(url: URL) -> Engine:
+    def get_engine(self, url: URL) -> Engine:
+        """Disposes and updates this instance's `Engine`, returning it."""
+        if isinstance(self._engine, Engine):
+            self._engine.dispose()
         if self.backend == "sqlite":
             self._engine = self.get_sqlite_engine(url)
         else:
             msg = f"Handling of {self.backend} databases not implemented."
             raise NotImplementedError(msg)
+        return self._engine
 
     @staticmethod
     def get_sqlite_engine(url: URL) -> Engine:
         """Creates an engine for a sqlite Database."""
         options = {}
-        if url in ("sqlite://", "sqlite:///:memory:"):
+        if url in ("sqlite://", "sqlite:///:memory:", ":memory:", "", None):
             # Persist in-memory databases
             options["poolclass"] = StaticPool
             options["connect_args"] = {"check_same_thread": False}
         return create_engine(url, **options)
-
