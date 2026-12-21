@@ -7,9 +7,6 @@ from sys import platform
 import subprocess
 import os
 
-from cashd_core.const import CASHD_FILES_DIR, DOCUMENTS_DIR
-
-
 # readonly resources directory
 RESOURCES_DIR = Path(__file__).resolve().parent / "resources"
 
@@ -63,22 +60,17 @@ class StyleSheet:
 class DocumentMeta:
     """Provide standard metadata for specific document types."""
 
-    size: tuple[int]
+    size: tuple[int, int]
     """Width and height of the document."""
 
-    margin: tuple[float]
+    margin: tuple[float, float, float, float]
     """Margins of the document in order top-right-bottom-left."""
 
     name: str
     """Name of the generated file."""
 
-    document_path: Path = field(init=False)
+    document_dir: Path
     """`Path` object indicating the location where the file should be stored."""
-
-    def __post_init__(self):
-        object.__setattr__(
-            self, "document_path", DOCUMENTS_DIR.joinpath(f"{self.name}.pdf")
-        )
 
     def open_file(self):
         match platform:

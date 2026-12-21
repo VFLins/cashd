@@ -104,12 +104,14 @@ def verify_db(engine: Engine, metadata: MetaData) -> bool:
     :raises UnidentifiedDumpFileError: If the database is not identified.
     :raises IncompatibleSchemaError: If schema is incompatible.
     """
-    _ = compatible_schema(engine, metadata) # raise IncompatibleSchemaError
+    _ = compatible_schema(engine, metadata)  # raise IncompatibleSchemaError
     name = engine.dialect.name
     if name == "sqlite":
         return verify_sqlite(engine)
     else:
-        raise UnidentifiedDumpFileError("Cannot verify integrity of unidentified databases.")
+        raise UnidentifiedDumpFileError(
+            "Cannot verify integrity of unidentified databases."
+        )
 
 
 def load_sqlite_dumpfile(file: str | Path, engine: Engine):
@@ -159,7 +161,7 @@ def load(file: str | Path, engine: Engine, metadata: MetaData) -> None:
     name = engine.dialect.name
     database = engine.url.database
     if (name == "sqlite") and (database == file):
-        return # Just create stash file if user loaded current DB
+        return  # Just create stash file if user loaded current DB
 
     # Load after checking, raises if check fails
     if is_dumpfile(file):

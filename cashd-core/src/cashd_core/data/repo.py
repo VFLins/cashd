@@ -1,9 +1,9 @@
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Callable
 
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
-from cashd_core import backup
+from cashd_core.backup import get_backup
 from cashd_core.conf import (
     BackupOnTransaction,
     ConfigRepo,
@@ -21,11 +21,11 @@ class TableRepo(Generic[TableT]):
     `Id`, to ensure that, all tables  handled by a Repository shall inherit from
     `cashd_core.data.table.DecBase`.
     """
+
     table: type[TableT]  # default value in subclasses
 
-    def __init__(self, engine: Engine, cfg: ConfigRepo, table: type[TableT] | None = None):
+    def __init__(self, engine: Engine, table: type[TableT] | None = None):
         self.engine = engine
-        self.cfg = cfg
         self.table = table or type(self).table
         if not hasattr(self, "table"):
             raise TypeError("Could not define a `table` for this repository.")
@@ -39,7 +39,7 @@ class TableRepo(Generic[TableT]):
         :raises ValueError: If `row_id` is not present in the table.
         """
         with Session(self.engine) as ses:
-            row = ses.get(self.table, id)
+            row = ses.get(self.table, row_id)
             if row is None:
                 raise ValueError(f"{row_id=} not in '{self.table.__tablename__}.Id'.")
             ses.expunge(row)  # stop tracking the object
@@ -109,21 +109,26 @@ class TableRepo(Generic[TableT]):
             ses.commit()
 
     def _before_add(self, obj: TableT) -> None: ...
+
     """Code run before a row is added to the table."""
 
     def _after_add(self, obj: TableT) -> None: ...
+
     """Code run after a row is added to the table."""
 
 
 class CustomerRepo(TableRepo[Customer]):
     """Create a repository of Customer data handlers."""
+
     table = Customer
+
+    def __init__(self, engine: Engine):
+        super().__init__(engine=engine, table=None)
 
     def balance(self, row_id: int) -> int:
         """Get the amount owed by a customer."""
-        stmt = (
-            select(func.coalesce(func.sum(Transaction.Valor), 0))
-            .where(Transaction.IdCliente == row_id)
+        stmt = select(func.coalesce(func.sum(Transaction.Valor), 0)).where(
+            Transaction.IdCliente == row_id
         )
         with Session(self.engine) as ses:
             return ses.execute(stmt).scalar_one()
@@ -141,18 +146,15 @@ class CustomerRepo(TableRepo[Customer]):
 
 class TransactionRepo(TableRepo[Transaction]):
     """Create a repository of Transaction data handlers."""
+
     table = Transaction
 
-    def __init__(self, engine: Engine, cfg: ConfigRepo):
-        super().__init__(engine=engine, cfg=cfg, table=None)
+    def __init__(
+        self, engine: Engine, on_add: Callable[Transaction, None] | None = None
+    ):
+        super().__init__(engine=engine, table=None)
+        self._on_add = on_add
 
-    def _after_add(self, obj: Transaction) -> None:
-        bkp_on_transac = self.cfg.get(BackupOnTransaction)
-        remaining = self.cfg.get(TransactionsToBackup)
-        if bkp_on_transac and (remaining > 0):
-            self.cfg.set(TransactionsToBackup, remaining - 1)
-            return
-        if bkp_on_transac and (remaining == 0):
-            backup.create(engine=self.engine, force=True, cfg=self.cfg)
-            default = self.cfg.get(TransactionsPerBackup)
-            self.cfg.set(TransactionsToBackup, default)
+    def _after_add(self, obj):
+        if self._on_add is not None:
+            return self._on_add(obj)

@@ -10,23 +10,23 @@ from typing import ClassVar, Protocol, runtime_checkable
 from sqlalchemy import Engine, MetaData
 
 from cashd_core.conf import ConfigRepo
+from cashd_core.log import FileLog
 
 from .exc import InvalidDumpFileError, UnsupportedDatabaseError
-from .io import logger
 
 
 class DumpType(StrEnum):
     UNKNOWN = auto()
-    SQLTIE = auto()
+    SQLITE = auto()
     SQLITE_SQL = auto()
     MYSQL = auto()
     POSTGRESQL = auto()
     GZIP = auto()
 
 
-_DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...]= (
-    #binary
-    (b"SQLite format 3\x00", DumpType.SQLTIE),
+_DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
+    # binary
+    (b"SQLite format 3\x00", DumpType.SQLITE),
     (b"PGDMP", DumpType.POSTGRESQL),
     (b"\x1f\x8b", DumpType.GZIP),
     # text
@@ -46,7 +46,7 @@ def _timestamp() -> str:
     return datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
 
 
-def identify_dumpfile(file: str | Path) -> DumpType:
+def identify_dumpfile(file: str | Path, log: FileLog) -> DumpType:
     """Guess which database produced `file`, reading only its first bytes.
 
     :returns: A `DumpType` enum.
@@ -57,7 +57,7 @@ def identify_dumpfile(file: str | Path) -> DumpType:
             head = f.read(512)
     except (FileNotFoundError, IsADirectoryError) as err:
         msg = f"{str(file)!r} does not exist or is not a file."
-        logger.exception(msg)
+        log.exception(msg)
         raise FileNotFoundError(msg) from err
     for signature, name in _DUMP_SIGNATURES:
         if signature in head:
@@ -87,13 +87,18 @@ class BackupProtocol(Protocol):
     timeout: float
     """Seconds to wait for a locked database before giving up."""
 
+    log: FileLog
+    """Logger owned by this instance."""
+
+
     def __init__(
         self,
         engine: Engine,
         cfg: ConfigRepo,
         *,
-        backup_dir: Path,
         metadata: MetaData,
+        backup_dir: Path,
+        log_dir: Path,
         stash_dir: Path | None = None,
         timeout: float = 5.0,
     ):
@@ -112,10 +117,13 @@ class BackupProtocol(Protocol):
             )
         self.engine = engine
         self.cfg = cfg
-        self.backup_dir = Path(backup_dir)
+        self.backup_dir = backup_dir
         self.stash_dir = Path(stash_dir) if stash_dir is not None else self.backup_dir
+        for directory in [backup_dir, log_dir, self.stash_dir]:
+            directory.mkdir(parents=True, exist_ok=True)
         self.metadata = metadata
         self.timeout = timeout
+        self.log = FileLog(log_dir / "backup.log")
 
     def create_dump(self) -> Path:
         """Write a consistent dumpfile of the live database in a new temporary
@@ -149,8 +157,10 @@ class BackupIOMixin:
 
     dialect: ClassVar[str]
     extension: ClassVar[str]
+    log: FileLog
 
-    def _dump_to(self, directory: Path):...
+    def _dump_to(self, directory: Path): ...
+
     """Create a dumpfile in `directory`."""
 
     def _copy_atomic(self, file: Path, directory: Path) -> Path:
@@ -158,22 +168,34 @@ class BackupIOMixin:
 
         :param file: File to be copied.
         :param directory: Place where the copy will be created.
-        :param create: Indicates if should create `directory` if it does not exist.
 
+        :raises OSError: If the copy is not completed.
+        :raises NotADirectoryError: If `directory` is not an existing directory.
+        :raises FileNotFoundError: If `file` is not an existing file.
         :return: `Path` object pointing to the copy.
         """
-        directory.mkdir(parents=True, exist_ok=True)
         if not directory.is_dir():
-            raise NotADirectoryError(f"{str(directory)!r} is not a directory.")
-        final = directory.resolve() / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
+            msg = f"Attempted copy to {directory} failed, not a directory."
+            self.log.error(msg)
+            raise NotADirectoryError(msg)
+        if not file.is_file():
+            msg = f"Attempted copy of {file} failed, not a file."
+            self.log.error(msg)
+            raise FileNotFoundError(msg)
+        final = (
+            directory.resolve()
+            / f"backup_{self.dialect}_{_timestamp()}{self.extension}"
+        )
         part = final.with_name(final.name + ".part")
         try:
             copyfile(file, part)
             if part.stat().st_size != file.stat().st_size:
-                raise OSError(f"Incomplete copy of {str(file)!r} to {str(directory)!r}.")
+                raise OSError(
+                    f"Incomplete copy of {str(file)!r} to {str(directory)!r}."
+                )
             part.replace(final)
         except BaseException:
-            part.unlink(missing_ok=True) # unlink only if failed
+            part.unlink(missing_ok=True)  # unlink only if failed
             raise
         return final
 
@@ -186,10 +208,10 @@ class BackupIOMixin:
             self._dump_to(part)
             part.replace(final)
         except BaseException:
-            logger.exception(f"Could no create stash file {str(final)!r}")
+            self.log.exception(f"Could not create stash file {str(final)!r}")
             part.unlink(missing_ok=True)
             raise
-        logger.info(f"Stash of the live database created at {str(final)!r}")
+        self.log.info(f"Stash of the live database created at {str(final)!r}")
         return final
 
     @staticmethod
@@ -205,9 +227,7 @@ class BackupIOMixin:
         return path
 
     @contextmanager
-    def _temporary_copy(
-        self, file: Path, *, prefix: str, name: str
-    ) -> Generator[Path]:
+    def _temporary_copy(self, file: Path, *, prefix: str, name: str) -> Generator[Path]:
         """Yield a private temporary copy of a dumpfile and always clean it up."""
         with TemporaryDirectory(prefix=prefix) as tmp:
             copied = Path(tmp) / name

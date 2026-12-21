@@ -10,20 +10,21 @@ from cashd_core import data, prefs
 from cashd_core.pdf.model.base import StyleSheet, DocumentMeta, IMG_LOGO_SPACED_TRB
 
 
-def InvoiceMeta(name) -> DocumentMeta:
+def InvoiceMeta(name: str, document_dir: Path) -> DocumentMeta:
     size = (72 * mm, 160 * mm)
     margin = (0, 1 * mm, 0, 0)
-    return DocumentMeta(size=size, margin=margin, name=name)
+    return DocumentMeta(size=size, margin=margin, name=name, document_dir=document_dir)
 
 
 class _Document:
     style = StyleSheet()
     buffer = []
 
-    def __init__(self, name: str = "test"):
-        self.meta = InvoiceMeta(name=name)
+    def __init__(self, name: str, document_dir: Path):
+        self.filepath = document_dir / name
+        self.meta = InvoiceMeta(name=name, document_dir=document_dir)
         self.doc = SimpleDocTemplate(
-            str(self.meta.document_path),
+            str(self.filepath),
             title=self.meta.name,
             pagesize=self.meta.size,
             topMargin=self.meta.margin[0],
@@ -74,7 +75,7 @@ class _Document:
 
     def render(self):
         self.doc.build(self.buffer)
-        print(f"PDF gerado com sucesso: {self.meta.document_path}")
+        print(f"PDF gerado com sucesso: {self.filepath}")
 
     def launch_file(self):
         self.meta.open_file()

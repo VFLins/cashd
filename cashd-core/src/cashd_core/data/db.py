@@ -1,18 +1,13 @@
 from collections.abc import Callable
 from inspect import isroutine
-from pathlib import Path
 from typing import Concatenate, ParamSpec, TypeVar, overload
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, MetaData, create_engine, make_url, URL
 from sqlalchemy.pool import StaticPool
-
-from cashd_core import const
 
 from .repo import TableRepo
 from .source.base import _DataSource
 from .table import DecBase
-
-DB_URL = f"sqlite:///{Path(const.DATA_DIR, 'database.db')}"
 
 EngineObj = TypeVar("EngineObj", bound=type[TableRepo] | type[_DataSource])
 """Generic object type that uses a ``sqlalchemy.Engine`` as first init param."""
@@ -22,16 +17,43 @@ EngineObjParams = ParamSpec("EngineObjParams")
 
 
 class DB:
-    def __init__(self, url: str = DB_URL):
-        self.url = url
-        if url.lower().startswith("sqlite"):
-            self.engine = self.get_sqlite_engine(url)
-        else:
-            raise NotImplementedError(f"No handler available for database {url=}")
-        DecBase.metadata.create_all(self.engine)
+    def __init__(self, url: str):
+        self._url = make_url(url)
+        self.backend = self._url.get_backend_name()
+        self._engine = self.get_engine(self._url)
+        self._metadata = DecBase.metadata
+        self._metadata.create_all(self.engine)
+
+    @property
+    def url(self) -> URL:
+        return self._url
+
+    @url.setter
+    def url(self, value: str):
+        self._url = make_url(value)
+        self.backend = self._url.get_backend_name()
+        self._engine.dispose()
+        self._engine = self.get_engine(self._url)
+        self.metadata.create_all(self.engine)
+
+    @property
+    def engine(self) -> Engine:
+        return self._engine
+
+    @property
+    def metadata(self) -> MetaData:
+        return self._metadata
 
     @staticmethod
-    def get_sqlite_engine(url: str) -> Engine:
+    def get_engine(url: URL) -> Engine:
+        if self.backend == "sqlite":
+            self._engine = self.get_sqlite_engine(url)
+        else:
+            msg = f"Handling of {self.backend} databases not implemented."
+            raise NotImplementedError(msg)
+
+    @staticmethod
+    def get_sqlite_engine(url: URL) -> Engine:
         """Creates an engine for a sqlite Database."""
         options = {}
         if url in ("sqlite://", "sqlite:///:memory:"):
@@ -40,19 +62,3 @@ class DB:
             options["connect_args"] = {"check_same_thread": False}
         return create_engine(url, **options)
 
-    @overload
-    def use(
-        self,
-        object: Callable[Concatenate[Engine, EngineObjParams], EngineObj],
-        *args: EngineObjParams.args,
-        **kwargs: EngineObjParams.kwargs,
-    ) -> EngineObj: ...
-    @overload
-    def use(self, object: EngineObj) -> EngineObj: ...
-    def use(self, object, *args, **kwargs):
-        """Create or reinitiate an engine object, passing this `DB` engine as first
-        argument.
-        """
-        if isinstance(object, type) or isroutine(object):
-            return object(self.engine, *args, **kwargs)
-        return object.__init__(self.engine, *args, **kwargs)

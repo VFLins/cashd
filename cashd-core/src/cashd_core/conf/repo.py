@@ -10,6 +10,8 @@ from logging import INFO, WARNING, Formatter, LogRecord
 from pathlib import Path
 from threading import RLock
 
+from cashd_core.log import FileLog
+
 from .option import Option, OptionT
 
 _LOG_FORMAT = Formatter("%(asctime)s :: %(levelname)s %(message)s")
@@ -43,6 +45,7 @@ def _file_lock(path: Path):
 @dataclass
 class _CachedParser:
     """Saves in memory a parser and the last time it was read."""
+
     parser: ConfigParser
     mtime: int | None
 
@@ -65,7 +68,6 @@ def _mtime(path: Path) -> int | None:
 
 
 class ConfigRepo:
-    LOG_NAME = "config.log"
     _ids = itertools.count()
     """Used to ensure unique names to loggers."""
 
@@ -90,10 +92,11 @@ class ConfigRepo:
             cfg.get(WaitTime) -> 30
         """
         self.config_dir, self.log_dir = Path(config_dir), Path(log_dir)
-        self.config_dir.mkdir(parents=True, exist_ok=True)
-        self.log_dir.mkdir(parents=True, exist_ok=True)
+        for directory in [self.config_dir, self.log_dir]:
+            directory.mkdir(parents=True, exist_ok=True)
         self._cache: dict[Path, _CachedParser] = {}
         self._lock = RLock()
+        self.log = FileLog(self.log_dir / "config.log")
 
     def _path(self, option: type[Option]):
         return self.config_dir / f"{option.file}.ini"
@@ -109,19 +112,6 @@ class ConfigRepo:
             entry = self._cache[path] = _CachedParser(_read(path), mtime)
         return entry.parser
 
-    def _log(self, level: int, msg: str, *args) -> None:
-        """Add an entry to the log, opens and cloeses the log file.
-
-        :param level: Level of the log, prefer constants like `logging.INFO`.
-        :param msg: Log message, allows % statements.
-        :param *args: Arguments passed to `logging.LogRecord`."""
-        record = LogRecord(__name__, level, __file__, 0, msg, args, None)
-        try:
-            with open(self.log_dir / self.LOG_NAME, "a", encoding="utf-8") as log:
-                log.write(_LOG_FORMAT.format(record) + "\n")
-        except OSError as err:
-            print(f"{__name__}: não foi possível gravar o log ({err})", file=sys.stderr)
-
     def get(self, option: type[Option[OptionT]]) -> OptionT:
         """Get current value of an option"""
         path = self._path(option)
@@ -133,8 +123,7 @@ class ConfigRepo:
         try:
             return option.parse(raw)
         except (ValueError, TypeError) as err:
-            self._log(
-                WARNING,
+            self.log.warning(
                 "Invalid value set in %s[%s].%s (%s); using default.",
                 path.name,
                 option.section,
@@ -157,4 +146,4 @@ class ConfigRepo:
             os.replace(tmp, path)
             self._cache[path] = _CachedParser(parser, _mtime(path))
         option.on_set(cfg=self)
-        self._log(INFO, f"Updating {path.name}[{option.section}].{option.key}")
+        self.log.info(f"Updating {path.name}[{option.section}].{option.key}")

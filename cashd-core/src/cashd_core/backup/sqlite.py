@@ -17,7 +17,7 @@ from .exc import (
     IncompatibleSchemaError,
     InvalidDumpFileError,
 )
-from .io import logger
+
 
 _INVALID_CODES = {sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT}
 
@@ -28,15 +28,14 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
     transactional when used to restore: if it fails, the live database is unchanged.
     """
 
-    dialect: ClassVar[str] = DumpType.SQLTIE
+    dialect: ClassVar[str] = DumpType.SQLITE
     extension: ClassVar[str] = ".db"
 
-    @staticmethod
-    def _raw(conn: Connection) -> sqlite3.Connection:
+    def _raw(self, conn: Connection) -> sqlite3.Connection:
         raw = conn.connection.driver_connection
         if not isinstance(raw, sqlite3.Connection):
             msg = "Could not get a sqlite3 connection from the engine."
-            logger.error(msg)
+            self.log.error(msg)
             raise TypeError(msg)
         return raw
 
@@ -81,24 +80,28 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
 
     def _check_dialect(self, file: Path) -> None:
         """Raises `DumpfileDialectError` if `file` dialect is not compatible."""
-        kind = identify_dumpfile(file)
+        kind = identify_dumpfile(file, self.log)
         if kind == self.dialect:
             return
         msg = (
             f"{str(file)!r} is a {kind} dumpfile, it cannot be loaded into a "
             f"{self.dialect} database."
         )
-        logger.error(msg)
+        self.log.error(msg)
         raise DumpfileDialectError(msg)
 
-    def _inspect(self, file: Path, *, schema: bool = True) -> tuple[list[str], list[str]]:
+    def _inspect(
+        self, file: Path, *, schema: bool = True
+    ) -> tuple[list[str], list[str]]:
         """Open `file` (a copy, never the original) and return `(integrity, schema)`
         problems. Tables that are missing are not a problem, they are created after
         loading; missing columns are.
         """
         con = None
         try:
-            con = sqlite3.connect(f"{file.resolve().as_uri()}?mode=rw", uri=True, timeout=1.0)
+            con = sqlite3.connect(
+                f"{file.resolve().as_uri()}?mode=rw", uri=True, timeout=1.0
+            )
             rows = [r[0] for r in con.execute("PRAGMA quick_check(20)")]
             if rows != ["ok"]:
                 return [f"integrity: {r}" for r in rows], []
@@ -108,13 +111,19 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             ]
             if not schema:
                 return integrity, []
-            have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            stmt = "SELECT name FROM sqlite_master WHERE type='table'"
+            have = {r[0] for r in con.execute(stmt)}
             problems = []
             for table in self.metadata.sorted_tables:
                 if table.name not in have:
                     continue
-                cols = {r[1] for r in con.execute(f"PRAGMA table_info({_quote(table.name)})")}
-                problems += [f"missing column {table.name}.{c.name}" for c in table.columns if c.name not in cols]
+                stmt = f"PRAGMA table_info({_quote(table.name)})"
+                cols = {r[1] for r in con.execute(stmt)}
+                problems += [
+                    f"missing column {table.name}.{c.name}"
+                    for c in table.columns
+                    if c.name not in cols
+                ]
             return integrity, problems
         except sqlite3.DatabaseError as err:
             if (err.sqlite_errorcode & 0xFF) in _INVALID_CODES:
@@ -129,7 +138,9 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         with self.engine.connect() as conn:
             result = self._raw(conn).execute("PRAGMA quick_check(1)").fetchone()
         if (result is None) or (result[0] != "ok"):
-            raise InvalidDumpFileError("The database failed its integrity check after loading.")
+            raise InvalidDumpFileError(
+                "The database failed its integrity check after loading."
+            )
 
     def create_dump(self) -> Path:
         workdir = Path(mkdtemp(prefix="cashd-dump-"))
@@ -161,22 +172,26 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             integrity, _ = self._inspect(dump, schema=False)
             if integrity:
                 msg = f"The live database failed its integrity check: {integrity[:3]}"
-                logger.error(msg)
+                self.log.error(msg)
                 raise InvalidDumpFileError(msg)
             size = dump.stat().st_size
             if not force and size <= self.cfg.get(DBSize):
                 return failed
-            backup_places = set(self.cfg.get(BackupPlaces) + [self.backup_dir])
+            backup_places = set(
+                Path(file) for file in self.cfg.get(BackupPlaces) + [self.backup_dir]
+            )
             for place in backup_places:
                 try:
-                    self._copy_atomic(dump, Path(place))
+                    if place == self.backup_dir:
+                        self.backup_dir.mkdir(parents=True, exist_ok=True)
+                    self._copy_atomic(dump, place)
                 except OSError:
-                    logger.exception(f"Could not save the backup in {str(place)!r}")
+                    self.log.exception(f"Could not save the backup in {str(place)!r}")
                     failed.append(str(place))
             if len(backup_places) > len(failed):
                 self.cfg.set(DBSize, size)
             if failed:
-                logger.error(f"Failed to perform backup to some destinations: {failed}")
+                self.log.error(f"Failed to perform backup to some destinations: {failed}")
             return failed
         finally:
             rmtree(dump.parent, ignore_errors=True)
@@ -190,7 +205,6 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
           integrity check (also raised if the check fails after loading, in which
           case the stash is loaded back).
         :raises DumpfileDialectError: If `file` was made by another database.
-        :raises UnidentifiedDumpFileError: If the type of `file` is unknown.
         :raises IncompatibleSchemaError: If `file` lacks columns the app needs.
         :raises DatabaseBusyError: If the database stays locked. Nothing is changed.
         """
@@ -198,7 +212,9 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         self._check_dialect(path)
 
         if self._is_live_file(path):
-            self._stash(self.stash_dir)  # nothing to load, the user picked the live database itself
+            self._stash(
+                self.stash_dir
+            )  # nothing to load, the user picked the live database itself
             return
 
         with self._temporary_copy(
@@ -206,9 +222,13 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
         ) as loaded:
             integrity, schema = self._inspect(loaded)
             if integrity:
-                raise InvalidDumpFileError(f"{str(path)!r} is not a valid backup: {integrity[:3]}")
+                raise InvalidDumpFileError(
+                    f"{str(path)!r} is not a valid backup: {integrity[:3]}"
+                )
             if schema:
-                raise IncompatibleSchemaError(f"{str(path)!r} is incompatible: {schema[:3]}")
+                raise IncompatibleSchemaError(
+                    f"{str(path)!r} is incompatible: {schema[:3]}"
+                )
 
             stash = self._stash(self.stash_dir)
             self._load_from(loaded)  # transactional: if it raises, nothing changed
@@ -216,9 +236,13 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
                 self.metadata.create_all(self.engine)  # tables missing in older dumps
                 self._check_live()
             except BaseException:
-                logger.error("Integrity compromised while loading a backup, loading the stash back...")
+                self.log.error(
+                    "Integrity compromised while loading a backup, loading the stash back..."
+                )
                 try:
                     self._load_from(stash)
                 except Exception:
-                    logger.exception(f"Could not load the stash back, it is kept at {str(stash)!r}")
+                    self.log.exception(
+                        f"Could not load the stash back, it is kept at {str(stash)!r}"
+                    )
                 raise

@@ -89,7 +89,6 @@ class Customer(DecBase):
     Cidade = Column("Cidade", RequiredText, nullable=False)
     Estado = Column("Estado", RequiredStateAcronym, nullable=False)
 
-
     def get_fullname(self) -> str:
         if (self.PrimeiroNome is None) or (self.Sobrenome is None):
             return const.NA_VALUE
@@ -142,7 +141,7 @@ class Transaction(DecBase):
 
     def __repr__(self):
         Id = self.Id
-        Valor = Decimal(self.Valor / 100)
+        Valor = f"{self.Valor / 100:.2f}"
         DataTransac = self.DataTransac
         return f"<cashd transaction {Id=}, {DataTransac=}, {Valor=}>"
 
@@ -150,8 +149,8 @@ class Transaction(DecBase):
 def get_default_customer(cfg: ConfigRepo) -> Customer:
     """Returns a customer filled with all current default values."""
     customer = Customer(
-        Telefone = f"({cfg.get(AreaCodeNumber)}) 90000-0000",
-        Cidade = cfg.get(DefaultCity),
-        Estado = cfg.get(DefaultState),
+        Telefone=f"({cfg.get(AreaCodeNumber)}) 90000-0000",
+        Cidade=cfg.get(DefaultCity),
+        Estado=cfg.get(DefaultState),
     )
     return customer

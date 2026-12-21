@@ -1,90 +1,10 @@
-import subprocess
-from pathlib import Path
-from sys import platform
-
-if platform == "win32":
-    CASHD_FILES_DIR = Path.home().joinpath("AppData", "Local", "Cashd")
-    CONFIG_DIR = Path(CASHD_FILES_DIR, "configs")
-    LOG_DIR = Path(CASHD_FILES_DIR, "logs")
-else:
-    CASHD_FILES_DIR = Path.home().joinpath(".local", "share", "Cashd")
-    CONFIG_DIR = Path.home().joinpath(".config", "Cashd")
-    LOG_DIR = Path.home().joinpath(".local", "state", "Cashd", "logs")
-BACKUP_LOG_FILE = LOG_DIR / "backup.log"
-DATA_DIR = CASHD_FILES_DIR / "data"
-DB_FILE = DATA_DIR / "database.db"
-BACKUP_DIR = DATA_DIR / "backup"
-DOCUMENTS_DIR = CASHD_FILES_DIR / "documents"
-
-
-# ensure dirs
-for dir in [CASHD_FILES_DIR, CONFIG_DIR, LOG_DIR, DATA_DIR, DOCUMENTS_DIR, BACKUP_DIR]:
-    dir.mkdir(exist_ok=True, parents=True)
-
-
-def sys_dark_mode() -> bool:
-    """Detects if dark mode is currently enabled in the OS.
-
-    :returns: `True` if dark mode is enabled, `False` otherwise.
-    """
-    match platform:
-        case "linux":
-            return _linux_dark_mode()
-        case "win32":
-            return False  # ignore while dark theme is not implemented for winforms
-            # return _windows_dark_mode()
-        case _:
-            raise Warning(f"Not capable of detecting {platform=} dark mode.")
-            return False
-
-
-def _windows_dark_mode() -> bool:
-    """Dectects if dark mode is enabled in a Windows system."""
-    # stackoverflow.com/a/65349866
-    # github.com/albertosottile/darkdetect/blob/master/darkdetect/_windows_detect.py
-    try:
-        import winreg
-    except ImportError:
-        return False
-    try:
-        key = winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-        )
-        subkey = winreg.QueryValueEx(key=key, name="AppsUseLightTheme")[0]
-        # subkey value is 1 when the system is using light mode
-        return subkey == 0
-    except FileNotFoundError:
-        # assume light mode when key is not found
-        return False
-
-
-def _linux_dark_mode() -> bool:
-    """Detects if dark mode is enabled in a GTK3/4 based GNU/Linux system.
-    Will depend on `gsettings` being installed in the system to work properly.
-    """
-    result = subprocess.run(
-        ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return "dark" in result.stdout.lower()
-
-
-RESOURCES_DIR = Path(Path(__file__).parent, "resources")
-
-FONT_SIZE = 10
 MAIN_WINDOW_SIZE = (660, 560)
-
 NA_VALUE = "N/D"
 MAX_ALLOWED_VALUE = 99999999
-SMALL_FONT_SIZE = abs(FONT_SIZE * 0.8)
-BIG_FONT_SIZE = abs(FONT_SIZE * 1.15)
 CONTENT_WIDTH = 560
 FORM_WIDTH = 395
 
-ESTADOS = [
+ESTADOS = (
     "AC",
     "AL",
     "AP",
@@ -112,9 +32,9 @@ ESTADOS = [
     "SP",
     "SE",
     "TO",
-]
+)
 
-DDD = [
+DDD = (
     11,
     12,
     13,
@@ -182,4 +102,4 @@ DDD = [
     96,  # Amapá
     98,
     99,  # Maranhão
-]
+)
