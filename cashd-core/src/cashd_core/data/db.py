@@ -19,8 +19,8 @@ class DB:
         self._url = make_url(url)
         self.backend = self._url.get_backend_name()
         self._engine = self.get_engine(self._url)
-        self._metadata = DecBase.metadata
-        self._metadata.create_all(self.engine)
+        self.metadata = DecBase.metadata
+        self.metadata.create_all(self.engine)
 
     @property
     def url(self) -> URL:
