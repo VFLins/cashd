@@ -18,7 +18,6 @@ from .exc import (
     InvalidDumpFileError,
 )
 
-
 _INVALID_CODES = {sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT}
 
 

@@ -301,5 +301,7 @@ class _DataSource:
 
     @search_text.setter
     def search_text(self, value: str):
+        if self.is_paginated:
+            self._current_page = 1
         if self.is_searchable():
             self._fetch_metadata(search_text=value)
