@@ -15,28 +15,23 @@ EngineObjParams = ParamSpec("EngineObjParams")
 
 
 class DB:
-    def __init__(self, url: str):
-        self._url = make_url(url)
-        self.backend = self._url.get_backend_name()
-        self._engine = self.get_engine(self._url)
+    def __init__(self, url: str | URL):
+        self._check_database(url)
+        self.url = make_url(url)
+        self.backend = self.url.get_backend_name()
+        self.engine = self.get_engine(self.url)
         self.metadata = DecBase.metadata
         self.metadata.create_all(self.engine)
 
-    @property
-    def url(self) -> URL:
-        return self._url
+    def change_database(self, url: str | URL):
+        """Updates this instance to reflect the database."""
+        self.__init__(url)
 
-    @url.setter
-    def url(self, value: str):
-        self._url = make_url(value)
-        self.backend = self._url.get_backend_name()
-        self._engine.dispose()
-        self._engine = self.get_engine(self._url)
-        self.metadata.create_all(self.engine)
-
-    @property
-    def engine(self) -> Engine:
-        return self._engine
+    def _check_database(self, url: str | URL):
+        """No-op, might raise if this instance cannot reflect the database."""
+        _url = make_url(url)
+        _engine = create_engine(_url)
+        self.metadata.create_all(bind=_engine)
 
     def get_engine(self, url: URL) -> Engine:
         """Disposes and updates this instance's `Engine`, returning it."""
