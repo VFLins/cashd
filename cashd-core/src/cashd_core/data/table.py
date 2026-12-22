@@ -1,4 +1,3 @@
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -37,27 +36,29 @@ class DecBase(DeclarativeBase):
         return name
 
     @property
+    def _data_columns(self):
+        """Columns of this table, excluding ``Id``."""
+        return {col.name: col for col in self.__table__.c if col.name != "Id"}
+
+    @property
     def data(self) -> dict[str, Any]:
         return {
-            str(colname): getattr(self, str(colname), None)
-            for colname in self.__table__.c
-            if str(colname) != "Id"
+            col.name: getattr(self, col.name, None)
+            for col in self._data_columns
         }
 
     @property
     def display_names(self) -> dict[str, str]:
         return {
-            str(colname): self._display_name(str(colname))
-            for colname in self.__table__.c
-            if str(colname) != "Id"
+            col.name: self._display_name(col.name)
+            for col in self._data_columns
         }
 
     @property
     def types(self) -> dict[str, Any]:
         return {
-            str(colname): type(self.__table__.c[str(colname)].type)
-            for colname in self.__table__.c
-            if str(colname) != "Id"
+            col.name: type(self._data_columns[col.name].type)
+            for col in self._data_columns
         }
 
     @property
