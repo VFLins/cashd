@@ -82,10 +82,10 @@ class TableRepo(Generic[TableT]):
         :param obj: A corresponding Table object containing the data.
 
         :returns: A table object formatted by the database.
-        :raises AttributeError: If `obj.Id` is not valid.
+        :raises TypeError: If `obj.Id` is not valid.
         """
-        if obj.Id is None:
-            raise AttributeError(f"Esperado `obj.Id` inteiro, recebido {obj.Id=}.")
+        if not isinstance(obj.Id, int):
+            raise TypeError(f"Esperado `obj.Id` inteiro, recebido {obj.Id=}.")
         with Session(self.engine) as ses:
             ses.execute(
                 update(self.table).where(self.table.Id == obj.Id).values(**obj.data)
