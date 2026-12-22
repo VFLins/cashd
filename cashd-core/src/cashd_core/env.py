@@ -9,8 +9,7 @@ from cashd_core.conf import (
     TransactionsPerBackup,
     TransactionsToBackup,
 )
-from cashd_core.data import CustomerRepo, DB, TransactionRepo
-from cashd_core.log import FileLog
+from cashd_core.data import DB, CustomerRepo, TransactionRepo
 
 
 class CashdEnv:
@@ -132,7 +131,10 @@ class CashdEnv:
             self.cfg.set(TransactionsToBackup, remaining - 1)
             return
         if bkp_on_transac and (remaining == 0):
-            self.bkp.create(force=True)
+            try:
+                self.bkp.create(force=True)
+            except BaseException:
+                self.bkp.log.exception("Backup on transaction returned errors.")
             default = self.cfg.get(TransactionsPerBackup)
             self.cfg.set(TransactionsToBackup, default)
 
