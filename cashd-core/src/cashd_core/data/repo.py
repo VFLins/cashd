@@ -1,15 +1,8 @@
-from typing import Generic, TypeVar, Callable
+from collections.abc import Callable
+from typing import Generic, TypeVar
 
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
-
-from cashd_core.backup import get_backup
-from cashd_core.conf import (
-    BackupOnTransaction,
-    ConfigRepo,
-    TransactionsPerBackup,
-    TransactionsToBackup,
-)
 
 from .table import Customer, DecBase, Transaction
 
@@ -26,9 +19,10 @@ class TableRepo(Generic[TableT]):
 
     def __init__(self, engine: Engine, table: type[TableT] | None = None):
         self.engine = engine
-        self.table = table or type(self).table
-        if not hasattr(self, "table"):
+        table = table or getattr(self, "table", None)
+        if table is None:
             raise TypeError("Could not define a `table` for this repository.")
+        self.table = table
 
     def get(self, row_id: int) -> TableT:
         """Fetch one row of data from the table.
