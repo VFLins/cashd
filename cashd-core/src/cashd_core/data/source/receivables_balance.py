@@ -1,8 +1,11 @@
 from typing import Literal
 
-from sqlalchemy import Engine, case, func, select
+from sqlalchemy import case, func, select
 
-from ..table import Transaction
+from cashd_core.conf import ConfigRepo
+from cashd_core.data import DB
+from cashd_core.data.table import Transaction
+
 from .base import _DataSource, query_currency
 
 
@@ -11,7 +14,7 @@ class ReceivablesBalanceSource(_DataSource):
     deductions_col = func.sum(case((Transaction.Valor < 0, Transaction.Valor)))
     balance_col = func.sum(Transaction.Valor)
 
-    def __init__(self, engine: Engine):
+    def __init__(self, db: DB, cfg: ConfigRepo):
         """Provider of a summary of payments and purchases by time interval. This is
         set to monthly when created, but can be set to weekly or daily with
         ``update_date_format()``.
@@ -35,11 +38,12 @@ class ReceivablesBalanceSource(_DataSource):
             .order_by(date_col.desc())
         )
         super().__init__(
+            db=db,
+            cfg=cfg,
             select_stmt=select_stmt,
             paginated=True,
             searchable=False,
             search_colnames=[],
-            engine=engine,
         )
 
     def update_date_format(self, date_freq: Literal["m", "w", "d"]):

@@ -1,11 +1,14 @@
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 
-from ..table import Customer, Transaction
+from cashd_core.conf import ConfigRepo
+from cashd_core.data import DB
+from cashd_core.data.table import Customer, Transaction
+
 from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
 
 class LastTransactionsSource(_DataSource):
-    def __init__(self, engine: Engine):
+    def __init__(self, db: DB, cfg: ConfigRepo):
         """Provider of a paginated list of transactions, ordered from last to first.
 
         Columns:
@@ -23,9 +26,10 @@ class LastTransactionsSource(_DataSource):
             .order_by(Transaction.Id.desc())
         )
         super().__init__(
-            select_stmt,
+            db=db,
+            cfg=cfg,
+            select_stmt=select_stmt,
             paginated=True,
             searchable=False,
             search_colnames=[],
-            engine=engine,
         )

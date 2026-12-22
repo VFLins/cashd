@@ -1,6 +1,9 @@
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 
-from ..table import Customer
+from cashd_core.conf import ConfigRepo
+from cashd_core.data import DB
+from cashd_core.data.table import Customer
+
 from .base import (
     FORMATTED_FULL_CUSTOMER_LOCATION,
     FORMATTED_FULL_CUSTOMER_NAME,
@@ -9,7 +12,7 @@ from .base import (
 
 
 class CustomerListSource(_DataSource):
-    def __init__(self, engine: Engine):
+    def __init__(self, db: DB, cfg: ConfigRepo):
         """Provider of a list of searchable and paginated list of customers, ordered
         by customer ID.
 
@@ -24,9 +27,10 @@ class CustomerListSource(_DataSource):
             FORMATTED_FULL_CUSTOMER_LOCATION.label("Place"),
         )
         super().__init__(
+            db=db,
+            cfg=cfg,
             select_stmt=select_stmt,
             paginated=True,
             searchable=True,
             search_colnames=["Name", "Place"],
-            engine=engine,
         )

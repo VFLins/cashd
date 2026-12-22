@@ -1,11 +1,14 @@
-from sqlalchemy import Engine, func, select
+from sqlalchemy import func, select
 
-from ..table import Customer, Transaction
+from cashd_core.conf import ConfigRepo
+from cashd_core.data import DB
+from cashd_core.data.table import Customer, Transaction
+
 from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
 
 class LargestDebtorsSource(_DataSource):
-    def __init__(self, engine: Engine):
+    def __init__(self, db: DB, cfg: ConfigRepo):
         """Provider of a paginated list of customers, ordered from highest owed amount
         to lowest.
 
@@ -24,9 +27,10 @@ class LargestDebtorsSource(_DataSource):
             .order_by(func.sum(Transaction.Valor).desc())
         )
         super().__init__(
+            db=db,
+            cfg=cfg,
             select_stmt=select_stmt,
             paginated=True,
             searchable=False,
             search_colnames=[],
-            engine=engine,
         )
