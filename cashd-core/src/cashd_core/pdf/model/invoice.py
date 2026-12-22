@@ -66,7 +66,7 @@ class _Document:
         self.buffer.append(Spacer(1, 6 * mm))
 
     def _write_content(self):
-        s = self.style
+        pass
 
     def _write_footer(self):
         s = self.style
@@ -92,7 +92,7 @@ class CustomerTransactions(_Document):
             name=f"{now}_LastTransactions_{self.customer.Id}",
             document_dir=document_dir,
             db=db,
-            cfg=cfg
+            cfg=cfg,
         )
 
     def _write_content(self):
@@ -134,4 +134,6 @@ class CustomerTransactions(_Document):
         self.buffer.append(table_body)
         self.buffer.append(Spacer(1, 2 * mm))
         self.buffer.append(Paragraph("Saldo no momento da emissão", s.R_PARA))
-        self.buffer.append(Paragraph(f"R$ {self.customer_repo.balance(cid)}", s.R_HEADING))
+        self.buffer.append(
+            Paragraph(f"R$ {self.customer_repo.balance(cid)}", s.R_HEADING)
+        )

@@ -47,4 +47,3 @@ def get_backup(
         stash_dir=stash_dir,
         timeout=timeout,
     )
-

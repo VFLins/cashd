@@ -190,7 +190,9 @@ class BackupSQLite(BackupProtocol, BackupIOMixin):
             if len(backup_places) > len(failed):
                 self.cfg.set(DBSize, size)
             if failed:
-                self.log.error(f"Failed to perform backup to some destinations: {failed}")
+                self.log.error(
+                    f"Failed to perform backup to some destinations: {failed}"
+                )
             return failed
         finally:
             rmtree(dump.parent, ignore_errors=True)

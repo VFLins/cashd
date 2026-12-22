@@ -103,9 +103,11 @@ class TableRepo(Generic[TableT]):
             ses.commit()
 
     def _before_add(self) -> None: ...
+
     """Code run before a row is added to the table."""
 
     def _after_add(self) -> None: ...
+
     """Code run after a row is added to the table."""
 
 
@@ -141,9 +143,7 @@ class TransactionRepo(TableRepo[Transaction]):
 
     table = Transaction
 
-    def __init__(
-        self, engine: Engine, on_add: Callable[[], None] | None = None
-    ):
+    def __init__(self, engine: Engine, on_add: Callable[[], None] | None = None):
         super().__init__(engine=engine, table=None)
         self._on_add = on_add
 

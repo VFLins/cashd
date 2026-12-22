@@ -90,7 +90,6 @@ class BackupProtocol(Protocol):
     log: FileLog
     """Logger owned by this instance."""
 
-
     def __init__(
         self,
         engine: Engine,

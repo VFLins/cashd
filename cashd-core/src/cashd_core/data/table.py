@@ -42,17 +42,11 @@ class DecBase(DeclarativeBase):
 
     @property
     def data(self) -> dict[str, Any]:
-        return {
-            col.name: getattr(self, col.name, None)
-            for col in self._data_columns
-        }
+        return {col.name: getattr(self, col.name, None) for col in self._data_columns}
 
     @property
     def display_names(self) -> dict[str, str]:
-        return {
-            col.name: self._display_name(col.name)
-            for col in self._data_columns
-        }
+        return {col.name: self._display_name(col.name) for col in self._data_columns}
 
     @property
     def types(self) -> dict[str, Any]:

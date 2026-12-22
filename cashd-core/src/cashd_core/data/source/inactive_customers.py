@@ -12,6 +12,7 @@ from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 if TYPE_CHECKING:
     from ..db import DB
 
+
 class InactiveCustomersSource(_DataSource):
     def __init__(self, db: DB, cfg: ConfigRepo):
         """Provider of a paginated list of customers,
