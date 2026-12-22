@@ -55,6 +55,7 @@ class FileLog:
         self.log(ERROR, msg, *args, exc_info=sys.exc_info())
 
     def set_dir(self, directory: Path):
-        """Change the directory where this logger writes, keeping the same file name."""
+        """Change the directory where this logger writes, keeping the same file name.
+        Also ensures ``directory`` exists."""
+        directory.mkdir(parents=True, exist_ok=True)
         self.file = Path(directory, self.file.name)
-

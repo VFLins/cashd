@@ -67,12 +67,14 @@ class CashdEnv:
 
     @property
     def cashd_dir(self) -> Path:
+        """Root directory of Cashd files."""
         if self._cashd_dir is not None:
             return self._cashd_dir
         return self.DEFAULT_HOME
 
     @property
     def config_dir(self) -> Path:
+        """Directory where Cashd configuration is written."""
         if self._config_dir is not None:
             return self._config_dir
         if (self.cashd_dir != self.DEFAULT_HOME) or (platform == "win32"):
@@ -83,10 +85,11 @@ class CashdEnv:
     @config_dir.setter
     def config_dir(self, value: Path | None):
         self._config_dir = value
-        self.cfg.config_dir = self.config_dir
+        self.cfg.set_dir(self.config_dir)
 
     @property
     def log_dir(self) -> Path:
+        """Directory where Cashd logs are written."""
         if self._log_dir is not None:
             return self._log_dir
         if (self.cashd_dir != self.DEFAULT_HOME) or (platform == "win32"):
@@ -102,18 +105,24 @@ class CashdEnv:
 
     @property
     def data_dir(self) -> Path:
+        """Directory of Cashd data files."""
         return self.cashd_dir / "data"
 
     @property
     def db_file(self) -> Path:
+        """If using a file based database, this is the path to the file."""
         return self.data_dir / "database.db"
 
     @property
     def backup_dir(self) -> Path:
+        """Default place for backups dumps, not user defined, but added to the
+        "`backup_places`" defined by the user.
+        """
         return self.data_dir / "backup"
 
     @property
     def documents_dir(self) -> Path:
+        """Directory of documents emmited by Cashd."""
         return self.cashd_dir / "documents"
 
     @property
@@ -124,7 +133,7 @@ class CashdEnv:
     def transactions(self) -> TransactionRepo:
         return TransactionRepo(engine=self.db.engine, on_add=self._on_add_transaction)
 
-    def _on_add_transaction(self, obj):
+    def _on_add_transaction(self):
         bkp_on_transac = self.cfg.get(BackupOnTransaction)
         remaining = self.cfg.get(TransactionsToBackup)
         if bkp_on_transac and (remaining > 0):
