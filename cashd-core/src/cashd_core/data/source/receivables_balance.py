@@ -53,6 +53,8 @@ class ReceivablesBalanceSource(_DataSource):
         if date_freq == "d":
             date_format = "%Y-%m-%d"
         date_col = func.strftime(date_format, Transaction.DataTransac).label("Date")
+        self._current_page = 1
+        self._fetch_metadata()
         self.SELECT_STMT = (
             select(
                 date_col,

@@ -62,6 +62,8 @@ class ReceivablesAggBalanceSource(_DataSource):
             func.sum(self.sums_col + self.deductions_col).over(order_by=date_col.asc()),
             label="AcumBalance",
         )
+        self._current_page = 1
+        self._fetch_metadata()
         self.SELECT_STMT = (
             select(
                 date_col,
