@@ -1,6 +1,6 @@
 from typing import ParamSpec, TypeVar
 
-from sqlalchemy import URL, Engine, create_engine, make_url
+from sqlalchemy import URL, Engine, MetaData, create_engine, make_url
 from sqlalchemy.pool import StaticPool
 
 from .repo import TableRepo
@@ -21,12 +21,16 @@ class DB:
         self.backend = self.url.get_backend_name()
         self._dispose_engine()
         self.engine = self._get_engine(self.url)
-        self.metadata = DecBase.metadata
         self.metadata.create_all(bind=self.engine)
 
     def change_database(self, url: str | URL):
         """Updates this instance to reflect the database."""
         self.__init__(url)
+
+    @property
+    def metadata(self) -> MetaData:
+        """Cashd database metadata."""
+        return DecBase.metadata
 
     def _check_database(self, url: str | URL):
         """No-op, might raise if this instance cannot reflect the database."""
