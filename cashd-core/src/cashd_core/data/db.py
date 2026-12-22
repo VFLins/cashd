@@ -52,7 +52,7 @@ class DB:
     def _get_sqlite_engine(url: URL) -> Engine:
         """Creates an engine for a sqlite Database."""
         options = {}
-        if url in ("sqlite://", "sqlite:///:memory:", ":memory:", "", None):
+        if url.database in (None, "", ":memory:"):
             # Persist in-memory databases
             options["poolclass"] = StaticPool
             options["connect_args"] = {"check_same_thread": False}
