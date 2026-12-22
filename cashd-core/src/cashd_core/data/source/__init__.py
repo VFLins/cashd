@@ -1,6 +1,8 @@
-from .customer_list import CustomerListSource
-from .inactive_customers import InactiveCustomersSource
-from .largest_debtors import LargestDebtorsSource
-from .last_transactions import LastTransactionsSource
-from .receivables_agg_balance import ReceivablesAggBalanceSource
-from .receivables_balance import ReceivablesBalanceSource
+from .customer_list import CustomerListSource as CustomerListSource
+from .inactive_customers import InactiveCustomersSource as InactiveCustomersSource
+from .largest_debtors import LargestDebtorsSource as LargestDebtorsSource
+from .last_transactions import LastTransactionsSource as LastTransactionsSource
+from .receivables_agg_balance import (
+    ReceivablesAggBalanceSource as ReceivablesAggBalanceSource,
+)
+from .receivables_balance import ReceivablesBalanceSource as ReceivablesBalanceSource
