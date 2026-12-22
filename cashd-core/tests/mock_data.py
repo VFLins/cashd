@@ -1,30 +1,20 @@
-from random import choice, randint
+"""Deterministic mock data used to populate test databases."""
+
 from datetime import date, datetime, timedelta
-from cashd_core.data import tbl_clientes, tbl_transacoes
+from random import Random
 
+from sqlalchemy import Engine, insert
+from sqlalchemy.orm import Session
 
-nomes = [
-    "José",
-    "Maria",
-    "João",
-    "Ana",
-    "Pedro",
-    "Luiza",
-    "Carlos",
-    "Julia",
-]
-apelidos = [
-    None,
-    None,
-    None,
-    None,
-    None,
-    None,
-    "Nem",
-    "Tim",
-    "Pepeta",
-    "Zé",
-]
+from cashd_core.data.table import Customer, Transaction
+
+N_CUSTOMERS = 40
+TRANSACTIONS_PER_CUSTOMER = 4
+
+_rng = Random(20240229)  # fixed seed: the same data in every run
+
+nomes = ["José", "Maria", "João", "Ana", "Pedro", "Luiza", "Carlos", "Julia"]
+apelidos = [None, None, None, None, None, None, "Nem", "Tim", "Pepeta", "Zé"]
 sobrenomes = [
     "Silva",
     "Oliveira",
@@ -35,54 +25,44 @@ sobrenomes = [
     "Pereira",
     "Costa",
 ]
-cidades = [
-    "Palmares",
-    "Recife",
-    "Olinda",
-    "Jaboatão",
-    "Paulista",
-    "Ipojuca",
-    "Cabo de Santo Agostinho",
-    "São Lourenço da Mata",
-]
-bairros = [
-    "Centro",
-    "Engenho Tambor",
-    "Engenho Viola",
-    "São José",
-    "Nova Descoberta",
-    "Pedreiras",
-    "Santo Antônio",
-    "São Francisco",
-]
-
-customer_info = [
-    {
-        "id": i,
-        "title": f"{i}, {choice(nomes)} {choice(sobrenomes)}",
-        "subtitle": f"{choice(bairros)} - {choice(cidades)}/PE",
-    }
-    for i in range(1, 501)
-]
+cidades = ["Palmares", "Recife", "Olinda", "Jaboatão", "Paulista", "Ipojuca"]
+bairros = ["Centro", "Engenho Tambor", "São José", "Nova Descoberta", "Pedreiras"]
 
 customers = [
     dict(
-        PrimeiroNome=choice(nomes),
-        Sobrenome=choice(sobrenomes),
+        PrimeiroNome=_rng.choice(nomes),
+        Sobrenome=_rng.choice(sobrenomes),
+        Apelido=_rng.choice(apelidos) or "",
         Endereco="",
-        Bairro=choice(bairros),
-        Cidade=choice(cidades),
+        Bairro=_rng.choice(bairros),
+        Cidade=_rng.choice(cidades),
         Estado="PE",
     )
-    for i in range(500)
+    for _ in range(N_CUSTOMERS)
 ]
 
+_today = date.today()
 transactions = [
     dict(
-        IdCliente=int(i / 4) + 1,
-        CarimboTempo=datetime.today() - timedelta(days=2001 - i),
-        DataTransac=date.today() - timedelta(days=2001 - i),
-        Valor=randint(1, 20000),
+        IdCliente=i // TRANSACTIONS_PER_CUSTOMER + 1,
+        CarimboTempo=datetime.combine(_today, datetime.min.time())
+        - timedelta(days=N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER - i),
+        DataTransac=_today - timedelta(days=N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER - i),
+        # in cents; one in every four is a payment (negative)
+        Valor=_rng.randint(100, 20000) * (-1 if i % 4 == 3 else 1),
     )
-    for i in range(2000)
+    for i in range(N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER)
 ]
+
+
+def populate(engine: Engine) -> None:
+    """Fill `engine`'s database with the mock customers and transactions."""
+    with Session(engine) as ses:
+        ses.execute(insert(Customer), customers)
+        ses.execute(insert(Transaction), transactions)
+        ses.commit()
+
+
+def balance_of(customer_id: int) -> int:
+    """Expected balance (in cents) of a mock customer."""
+    return sum(t["Valor"] for t in transactions if t["IdCliente"] == customer_id)
