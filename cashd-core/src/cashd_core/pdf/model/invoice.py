@@ -1,27 +1,29 @@
-from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm
-from pathlib import Path
 from datetime import datetime
-from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
 
-from cashd_core import data, prefs
-from cashd_core.pdf.model.base import StyleSheet, DocumentMeta, IMG_LOGO_SPACED_TRB
+from reportlab.lib.units import mm
+from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table
+
+from cashd_core.conf import CompanyAddress, CompanyContact, CompanyName, ConfigRepo
+from cashd_core.data import DB, CustomerRepo
+from cashd_core.pdf.model.base import IMG_LOGO_SPACED_TRB, DocumentMeta, StyleSheet
 
 
 def InvoiceMeta(name: str, document_dir: Path) -> DocumentMeta:
-    size = (72 * mm, 160 * mm)
+    size = (int(72 * mm), int(160 * mm))
     margin = (0, 1 * mm, 0, 0)
     return DocumentMeta(size=size, margin=margin, name=name, document_dir=document_dir)
 
 
 class _Document:
     style = StyleSheet()
-    buffer = []
+    buffer: ClassVar[list[Flowable]] = []
 
-    def __init__(self, name: str, document_dir: Path):
+    def __init__(self, name: str, document_dir: Path, db: DB, cfg: ConfigRepo):
         self.filepath = document_dir / name
+        self.cfg = cfg
+        self.db = db
         self.meta = InvoiceMeta(name=name, document_dir=document_dir)
         self.doc = SimpleDocTemplate(
             str(self.filepath),
@@ -49,13 +51,13 @@ class _Document:
         )
         self.buffer.append(Spacer(1, 6 * mm))
         # Store info
-        company_name = prefs.CompanyName.get()
+        company_name = self.cfg.get(CompanyName)
         if company_name:
             self.buffer.append(Paragraph(f"<b>{company_name}</b>".upper(), s.L_PARA))
-            company_address = prefs.CompanyAddress.get()
+            company_address = self.cfg.get(CompanyAddress)
             if company_address:
                 self.buffer.append(Paragraph(f"{company_address}", s.L_PARA))
-            company_contact = prefs.CompanyContact.get()
+            company_contact = self.cfg.get(CompanyContact)
             if company_contact:
                 self.buffer.append(Paragraph(f"{company_contact}", s.L_PARA))
             self.buffer.append(Spacer(1, 6 * mm))
@@ -82,16 +84,22 @@ class _Document:
 
 
 class CustomerTransactions(_Document):
-    def __init__(self, customer_id: int):
-        self.customer = data.tbl_clientes()
-        self.customer.read(row_id=customer_id)
+    def __init__(self, customer_id: int, document_dir: Path, db: DB, cfg: ConfigRepo):
+        self.customer_repo = CustomerRepo(self.db.engine)
+        self.customer = self.customer_repo.get(row_id=customer_id)
         now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S.%f")
-        super().__init__(name=f"{now}_LastTransactions_{self.customer.Id}")
+        super().__init__(
+            name=f"{now}_LastTransactions_{self.customer.Id}",
+            document_dir=document_dir,
+            db=db,
+            cfg=cfg
+        )
 
     def _write_content(self):
         s = self.style
+        cid = self.customer.Id
         # get first 10 transactions (most recent)
-        transactions = [tr for i, tr in zip(range(10), self.customer.Transacs)]
+        transactions = self.customer_repo.transactions(customer_id=cid)
         transactions.reverse()  # set most recent last
         content_width = self.meta.size[0] - self.meta.margin[1] - self.meta.margin[3]
         col_widths = [content_width * 0.50, content_width * 0.5]
@@ -119,17 +127,11 @@ class CustomerTransactions(_Document):
             Paragraph(f"Últimas {len(transactions)} transações de", s.L_PARA)
         )
         self.buffer.append(
-            Paragraph(f"{self.customer.Id}, {self.customer.NomeCompleto}", s.L_BOLD)
+            Paragraph(f"{cid}, {self.customer.get_fullname()}", s.L_BOLD)
         )
         self.buffer.append(Spacer(1, 2 * mm))
         self.buffer.append(table_head)
         self.buffer.append(table_body)
         self.buffer.append(Spacer(1, 2 * mm))
         self.buffer.append(Paragraph("Saldo no momento da emissão", s.R_PARA))
-        self.buffer.append(Paragraph(f"R$ {self.customer.Saldo}", s.R_HEADING))
-
-
-if __name__ == "__main__":
-    doc = CustomerTransactions(1)
-    doc.render()
-    doc.launch_file()
+        self.buffer.append(Paragraph(f"R$ {self.customer_repo.balance(cid)}", s.R_HEADING))

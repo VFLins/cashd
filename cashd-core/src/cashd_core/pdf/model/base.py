@@ -1,11 +1,12 @@
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from dataclasses import dataclass, field
+import os
+import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from sys import platform
-import subprocess
-import os
+
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 
 # readonly resources directory
 RESOURCES_DIR = Path(__file__).resolve().parent / "resources"
@@ -75,8 +76,8 @@ class DocumentMeta:
     def open_file(self):
         match platform:
             case "win32":
-                os.startfile(self.document_path)
+                os.startfile(self.document_dir / self.name)
             case "linux":
-                subprocess.run(["xdg-open", self.document_path])
+                subprocess.run(["xdg-open", self.document_dir / self.name], check=False)
             case "darwin":
-                subprocess.run(["open", self.document_path])
+                subprocess.run(["open", self.document_dir / self.name], check=False)
