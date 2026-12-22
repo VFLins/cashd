@@ -19,9 +19,10 @@ class DB:
         self._check_database(url)
         self.url = make_url(url)
         self.backend = self.url.get_backend_name()
-        self.engine = self.get_engine(self.url)
+        self._dispose_engine()
+        self.engine = self._get_engine(self.url)
         self.metadata = DecBase.metadata
-        self.metadata.create_all(self.engine)
+        self.metadata.create_all(bind=self.engine)
 
     def change_database(self, url: str | URL):
         """Updates this instance to reflect the database."""
@@ -33,19 +34,22 @@ class DB:
         _engine = create_engine(_url)
         self.metadata.create_all(bind=_engine)
 
-    def get_engine(self, url: URL) -> Engine:
-        """Disposes and updates this instance's `Engine`, returning it."""
-        if isinstance(self._engine, Engine):
-            self._engine.dispose()
-        if self.backend == "sqlite":
-            self._engine = self.get_sqlite_engine(url)
+    def _get_engine(self, url: URL):
+        """Returns an engine reflecting `url`."""
+        if url.get_backend_name() == "sqlite":
+            engine = self._get_sqlite_engine(url)
         else:
             msg = f"Handling of {self.backend} databases not implemented."
             raise NotImplementedError(msg)
-        return self._engine
+        return engine
+
+    def _dispose_engine(self):
+        """Safely disposes this instance's :attr:`engine` if it's set."""
+        if isinstance(getattr(self, "engine", None), Engine):
+            self.engine.dispose()
 
     @staticmethod
-    def get_sqlite_engine(url: URL) -> Engine:
+    def _get_sqlite_engine(url: URL) -> Engine:
         """Creates an engine for a sqlite Database."""
         options = {}
         if url in ("sqlite://", "sqlite:///:memory:", ":memory:", "", None):
