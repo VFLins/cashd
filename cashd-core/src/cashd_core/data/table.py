@@ -13,6 +13,7 @@ from sqlalchemy.orm import (
     mapped_column,
     relationship,
 )
+from sqlalchemy.sql.elements import KeyedColumnElement
 
 from cashd_core import const
 from cashd_core.conf import AreaCodeNumber, ConfigRepo, DefaultCity, DefaultState
@@ -36,24 +37,21 @@ class DecBase(DeclarativeBase):
         return name
 
     @property
-    def _data_columns(self):
+    def _data_columns(self) -> dict[str, KeyedColumnElement]:
         """Columns of this table, excluding ``Id``."""
         return {col.name: col for col in self.__table__.c if col.name != "Id"}
 
     @property
     def data(self) -> dict[str, Any]:
-        return {col.name: getattr(self, col.name, None) for col in self._data_columns}
+        return {name: getattr(self, name, None) for name in self._data_columns}
 
     @property
     def display_names(self) -> dict[str, str]:
-        return {col.name: self._display_name(col.name) for col in self._data_columns}
+        return {name: self._display_name(name) for name in self._data_columns}
 
     @property
     def types(self) -> dict[str, Any]:
-        return {
-            col.name: type(self._data_columns[col.name].type)
-            for col in self._data_columns
-        }
+        return {name: type(col.type) for name, col in self._data_columns.items()}
 
     @property
     def required_fieldnames(self) -> list[str]:
