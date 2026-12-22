@@ -1,14 +1,20 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from sqlalchemy import select
 
 from cashd_core.conf import ConfigRepo
-from cashd_core.data import DB
-from cashd_core.data.table import Customer
 
+from ..table import Customer
 from .base import (
     FORMATTED_FULL_CUSTOMER_LOCATION,
     FORMATTED_FULL_CUSTOMER_NAME,
     _DataSource,
 )
+
+if TYPE_CHECKING:
+    from ..db import DB
 
 
 class CustomerListSource(_DataSource):

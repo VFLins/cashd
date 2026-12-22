@@ -1,11 +1,16 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from sqlalchemy import func, select
 
 from cashd_core.conf import ConfigRepo
-from cashd_core.data import DB
 from cashd_core.data.table import Customer, Transaction
 
 from .base import FORMATTED_FULL_CUSTOMER_NAME, _DataSource, query_currency
 
+if TYPE_CHECKING:
+    from ..db import DB
 
 class LargestDebtorsSource(_DataSource):
     def __init__(self, db: DB, cfg: ConfigRepo):

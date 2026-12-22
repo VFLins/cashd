@@ -1,10 +1,11 @@
+from __future__ import annotations
+
 import re
 from collections.abc import Sequence
 from copy import copy
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import (
-    Engine,
     Numeric,
     Row,
     Select,
@@ -18,9 +19,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from cashd_core.conf import ConfigRepo, RowsPerPage
-from cashd_core.data import DB
 
 from ..table import Customer
+
+if TYPE_CHECKING:
+    from ..db import DB
 
 FORMATTED_FULL_CUSTOMER_NAME = case(
     (

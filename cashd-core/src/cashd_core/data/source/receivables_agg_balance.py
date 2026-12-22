@@ -1,14 +1,17 @@
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import case, func, select
 from sqlalchemy.sql.functions import coalesce
 
 from cashd_core.conf import ConfigRepo
-from cashd_core.data import DB
 from cashd_core.data.table import Transaction
 
 from .base import _DataSource, query_currency
 
+if TYPE_CHECKING:
+    from ..db import DB
 
 class ReceivablesAggBalanceSource(_DataSource):
     sums_col = coalesce(func.sum(case((Transaction.Valor > 0, Transaction.Valor))), 0)
