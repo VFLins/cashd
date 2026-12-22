@@ -1,57 +1,31 @@
-from tempfile import NamedTemporaryFile, TemporaryDirectory
-import sqlite3
-import pytest
 import os
-from cashd_core.prefs import BackupPrefsHandler
-from cashd_core.backup import (
-    settings,
-    DB_FILE,
-    DB_DIR,
-    CONFIG_FILE,
-    BACKUP_PATH,
-    read_db_size,
-    write_current_size,
-    copy_file,
-    rename_on_db_folder,
-    check_sqlite,
-    read_last_recorded_size,
-    write_add_backup_place,
-    write_rm_backup_place,
-    load,
-    run,
-)
-from cashd_core import data  # ensure database was created
+import sqlite3
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+
+import pytest
+
+from cashd_core import CashdEnv, get_backup
+from cashd_core.conf import DBSize
 
 
-CONFIGS_DIR = os.path.split(CONFIG_FILE)[0]
+@pytest.fixture(scope="function")
+def env():
+    with TemporaryDirectory() as t:
+        cashd_dir = Path(t)
+        env = CashdEnv(cashd_dir = cashd_dir)
+        yield env
+        env.db.engine.dispose()
+
 
 SCRIPT_PATH = os.path.split(os.path.realpath(__file__))[0]
-BACKUPPREFS_TEMPFILE = NamedTemporaryFile(dir=CONFIGS_DIR)
 
 
-class TempBackupPrefs(BackupPrefsHandler):
-    def __init__(self):
-        self.TEMPFILE = NamedTemporaryFile(dir=CONFIGS_DIR)
-        configname = self.TEMPFILE.name
-        super().__init__(configname)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, type, value, traceback):
-        self.TEMPFILE.close()
-        os.unlink(self.config_file)
-        os.unlink(self.log_file)
-
-
-def test_dbsize_read():
-    with NamedTemporaryFile(delete=False) as data_file, TempBackupPrefs() as settings:
+def test_dbsize_read(env: CashdEnv):
+    with open(env.db_file, "wb") as data_file:
         data_file.write(b"testando um teste testoso...")
-
-        filesize = read_db_size(file_path=data_file.name)
-        write_current_size(current_size=filesize, settings=settings)
-
-        assert settings.read_dbsize() == filesize
+        filesize = env.db_file.stat().st_size
+        assert env.cfg.get(DBSize) == filesize
 
 
 def test_copy_file():
