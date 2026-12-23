@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import itertools
 import os
-import sys
 from configparser import ConfigParser
 from contextlib import contextmanager
 from dataclasses import dataclass
-from logging import INFO, WARNING, Formatter, LogRecord
+from logging import Formatter
 from pathlib import Path
 from threading import RLock
 
@@ -97,6 +96,10 @@ class ConfigRepo:
         self._cache: dict[Path, _CachedParser] = {}
         self._lock = RLock()
         self.log = FileLog(log_dir / "config.log")
+
+    @property
+    def log_dir(self):
+        return self.log.file.parent
 
     def set_dir(self, directory: Path):
         """Change the directory where this config repository writes, keeping the same
