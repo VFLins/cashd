@@ -130,7 +130,7 @@ class Transaction(DecBase):
     IdCliente = Column("IdCliente", Integer, ForeignKey("clientes.Id"))
     CarimboTempo = Column(DateTime(timezone=True))
     DataTransac = Column("DataTransac", Date)
-    Valor = Column("Valor", CurrencyAmount)  # valor em centavos
+    Valor: Mapped[int] = mapped_column("Valor", CurrencyAmount)  # valor em centavos
 
     def __repr__(self):
         Id = self.Id

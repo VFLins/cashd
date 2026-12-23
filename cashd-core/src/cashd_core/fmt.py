@@ -1,10 +1,11 @@
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Any
 
 from cashd_core import const
 
 
-class StringToCurrency:
-    def __init__(self, user_input: str):
+class FmtCurrency:
+    def __init__(self, user_input: Any):
         """Handles currency user input, when inserted on a text field."""
         self._user_input = user_input
 
@@ -27,7 +28,7 @@ class StringToCurrency:
         return f"{numeric:,.2f}".replace(",", " ").replace(".", ",")
 
     @property
-    def invalid_reason(self) -> str:
+    def invalid_reason(self) -> str | None:
         """Returns a string that explains the reason this input is invalid,
         or None otherwise.
         """

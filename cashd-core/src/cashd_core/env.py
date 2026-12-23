@@ -1,3 +1,4 @@
+from multiprocessing import Value
 import subprocess
 from pathlib import Path
 from sys import platform
@@ -10,6 +11,8 @@ from cashd_core.conf import (
     TransactionsToBackup,
 )
 from cashd_core.data import DB, CustomerRepo, TransactionRepo
+from cashd_core.data.table import Transaction
+from cashd_core.fmt import FmtCurrency
 
 
 class CashdEnv:
@@ -131,9 +134,13 @@ class CashdEnv:
 
     @property
     def transactions(self) -> TransactionRepo:
-        return TransactionRepo(engine=self.db.engine, on_add=self._on_add_transaction)
+        return TransactionRepo(
+            engine=self.db.engine,
+            before_add=self._validate_transaction,
+            after_add=self._backup_on_transaction,
+        )
 
-    def _on_add_transaction(self):
+    def _backup_on_transaction(self, obj: Transaction):
         bkp_on_transac = self.cfg.get(BackupOnTransaction)
         remaining = self.cfg.get(TransactionsToBackup)
         if bkp_on_transac and (remaining > 0):
@@ -146,6 +153,11 @@ class CashdEnv:
                 self.bkp.log.exception("Backup on transaction returned errors.")
             default = self.cfg.get(TransactionsPerBackup)
             self.cfg.set(TransactionsToBackup, default)
+
+    def _validate_transaction(self, obj: Transaction):
+        fmt = FmtCurrency(obj.Valor)
+        if not fmt.is_valid():
+            raise ValueError(fmt.invalid_reason)
 
     def ensure_dirs(self):
         for dir in [
