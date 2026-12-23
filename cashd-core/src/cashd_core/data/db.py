@@ -15,6 +15,8 @@ EngineObjParams = ParamSpec("EngineObjParams")
 
 
 class DB:
+    _SUPPORTED_BACKENDS = ("sqlite")
+
     def __init__(self, url: str | URL):
         self._check_database(url)
         self.url = make_url(url)
@@ -35,15 +37,19 @@ class DB:
     def _check_database(self, url: str | URL):
         """No-op, might raise if this instance cannot reflect the database."""
         _url = make_url(url)
+        backend = _url.get_backend_name()
+        if backend not in self._SUPPORTED_BACKENDS:
+            raise NotImplementedError(f"{backend=} not supported.")
         _engine = create_engine(_url)
         self.metadata.create_all(bind=_engine)
 
     def _get_engine(self, url: URL):
         """Returns an engine reflecting `url`."""
-        if url.get_backend_name() == "sqlite":
+        backend = url.get_backend_name()
+        if backend == "sqlite":
             engine = self._get_sqlite_engine(url)
         else:
-            msg = f"Handling of {self.backend} databases not implemented."
+            msg = f"{backend=} not supported."
             raise NotImplementedError(msg)
         return engine
 
