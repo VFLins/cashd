@@ -126,7 +126,6 @@ class _DataSource:
         :raises ValueError: If `searchable=True`, and `search_colnames` is an empty list,
           or if one of the selected column names are not present in the select query.
         """
-        self.cfg = cfg
         if search_colnames is None:
             search_colnames = []
 
@@ -143,6 +142,7 @@ class _DataSource:
                     f"{selected_colnames}."
                 )
 
+        self.cfg = cfg
         if paginated:
             self._current_page = 1
             self._rows_per_page = self.cfg.get(RowsPerPage)
