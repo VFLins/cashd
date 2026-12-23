@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from cashd_core.conf import (
-    BackupPlaces,
     BackupOnTransaction,
+    BackupPlaces,
     ConfigRepo,
     DBSize,
     DefaultCity,
