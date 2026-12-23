@@ -6,9 +6,10 @@ Page size is set through the `rows_per_page` fixture, see `conftest.py`.
 from datetime import datetime
 from decimal import Decimal
 
-from cashd_core import CashdEnv
 import pytest
 
+from cashd_core import CashdEnv
+from cashd_core.conf import RowsPerPage
 from cashd_core.data.source import (
     CustomerListSource,
     InactiveCustomersSource,
@@ -253,19 +254,34 @@ def test_not_searchable_source_ignores_search(db_cfg, rows_per_page):
 
 # ------------------------------------------------------------------ base class rules
 def test_searchable_source_needs_search_columns(db_cfg, rows_per_page):
+    db, cfg = db_cfg
     from sqlalchemy import select
+
     from cashd_core.data.table import Customer
 
     stmt = select(Customer.Id.label("Id"))
     with pytest.raises(ValueError, match="at least one"):
-        _DataSource(db_cfg, stmt, searchable=True, search_colnames=[])
+        _DataSource(
+            db=db,
+            cfg=cfg,
+            select_stmt=stmt,
+            searchable=True,
+            search_colnames=[]
+        )
     with pytest.raises(ValueError, match="present in"):
-        _DataSource(db_cfg, stmt, searchable=True, search_colnames=["Other"])
+        _DataSource(
+            db=db,
+            cfg=cfg,
+            select_stmt=stmt,
+            searchable=True,
+            search_colnames=["Other"]
+        )
 
 
 def test_source_without_pagination(db_cfg, rows_per_page):
     db, cfg = db_cfg
     from sqlalchemy import select
+
     from cashd_core.data.table import Customer
 
     source = _DataSource(
@@ -278,11 +294,11 @@ def test_source_without_pagination(db_cfg, rows_per_page):
     assert source.nrows == N
     assert len(source.current_data) == N  # no limit applied
     with pytest.raises(AttributeError):
-        source.current_page
+        _ = source.current_page
 
 
 def test_query_currency_formats_cents():
-    from sqlalchemy import literal, select, create_engine
+    from sqlalchemy import create_engine, literal, select
 
     engine = create_engine("sqlite://")
     with engine.connect() as conn:
@@ -333,11 +349,11 @@ def test_higher_frequency_means_more_rows(db_cfg, rows_per_page, source_cls):
     assert n_m < n_w <= n_d
 
 
-def test_changing_frequency_resets_the_page(db_cfg, rows_per_page):
-    db, cfg = db_cfg
-    source = ReceivablesBalanceSource(db=db, cfg=cfg)
+def test_changing_frequency_resets_the_page(filled_env, rows_per_page):
+    source = CustomerListSource(db=filled_env.db, cfg=filled_env.cfg)
     source.update_date_format("d")
     source.fetch_next_page()
+    assert source.current_page == 2
     source.update_date_format("m")
     assert source.current_page == 1
     assert source.nrows == len(source.get_data_slice())
@@ -400,7 +416,7 @@ def test_sources_of_an_empty_database(env, rows_per_page):
         ReceivablesBalanceSource,
         ReceivablesAggBalanceSource,
     ):
-        source = cls(env.db.engine)
+        source = cls(db=env.db, cfg=env.cfg)
         assert source.nrows == 0
         assert source.current_data == []
         source.fetch_next_page()
