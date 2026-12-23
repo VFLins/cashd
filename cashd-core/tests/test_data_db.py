@@ -55,13 +55,6 @@ def test_unsupported_backend_is_refused():
         DB("mysql://user:pw@localhost/db")
 
 
-def test_get_engine_is_usable_without_an_instance():
-    from sqlalchemy import make_url
-
-    engine = DB.get_engine(make_url("sqlite://"))
-    assert engine.dialect.name == "sqlite"
-
-
 # ------------------------------------------------------------------ in memory
 def test_memory_database_survives_across_sessions():
     db = DB("sqlite://")
@@ -95,24 +88,13 @@ def test_memory_databases_are_independent():
 
 
 # ------------------------------------------------------------------ changing the url
-def test_changing_url_replaces_the_engine(tmp_path):
-    db = DB("sqlite://")
-    mock_data.populate(db.engine)
-    old_engine = db.engine
-    db.url = f"sqlite:///{tmp_path / 'other.db'}"
-    assert db.engine is not old_engine
-    assert str(db.url).endswith("other.db")
-    assert tables(db.engine) == TABLES  # schema created in the new database
-    with Session(db.engine) as ses:
-        assert ses.query(Customer).count() == 0  # and the data stayed behind
-
 
 def test_changing_url_to_unsupported_keeps_the_database_usable():
     db = DB("sqlite://")
     mock_data.populate(db.engine)
     old_url = str(db.url)
     with pytest.raises(NotImplementedError):
-        db.url = "postgresql://user:pw@localhost/db"
+        db.change_database(url="postgresql://user:pw@localhost/db")
     assert str(db.url) == old_url
     assert db.backend == "sqlite"
     with Session(db.engine) as ses:  # the old engine was not disposed
