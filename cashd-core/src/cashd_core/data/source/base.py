@@ -126,6 +126,7 @@ class _DataSource:
         :raises ValueError: If `searchable=True`, and `search_colnames` is an empty list,
           or if one of the selected column names are not present in the select query.
         """
+        self.cfg = cfg
         if search_colnames is None:
             search_colnames = []
 
@@ -152,7 +153,6 @@ class _DataSource:
 
         self.SELECT_STMT = select_stmt
         self.ENGINE = db.engine
-        self.cfg = cfg
         self._fetch_metadata()
 
     def _fetch_metadata(self, search_text: str = ""):
