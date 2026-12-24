@@ -4,6 +4,8 @@ from typing import Self
 
 from cashd_core import const
 
+from .base import Formatter
+
 _ONLY_SEPARATORS = re.compile(r"[.,]?")
 _THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d*)?")
 _NUMBER = re.compile(r"[+-]?(\d+([.,]\d*)?|[.,]\d+)")
@@ -15,7 +17,7 @@ ZERO = "Valor não pode ser zero"
 TOO_LARGE = "Valor acima do permitido"
 
 
-class FmtCurrency:
+class FmtCurrency(Formatter):
     """A monetary amount, kept in cents. Build it with exactly one of
     ``cents`` or ``text`` (or via :meth:`from_cents` / :meth:`from_text`):
 
@@ -25,7 +27,7 @@ class FmtCurrency:
           currency units.
     """
 
-    __slots__ = ("_cents", "_parse_error")
+    __slots__ = ("_parse_error", "_raw")
 
     def __init__(
         self,
@@ -59,7 +61,7 @@ class FmtCurrency:
         else:
             parsed = type(self).from_cents(cents if cents else 0)
 
-        self._cents = parsed._cents
+        self._raw = parsed._raw
         self._parse_error = parsed._parse_error
 
     @staticmethod
@@ -71,7 +73,7 @@ class FmtCurrency:
     @classmethod
     def _from_state(cls, cents: int, parse_error: str | None) -> Self:
         obj = cls.__new__(cls)
-        obj._cents = cents
+        obj._raw = cents
         obj._parse_error = parse_error
         return obj
 
@@ -117,7 +119,7 @@ class FmtCurrency:
     def value(self) -> int:
         """Amount in cents, or 0 if the text could not be read. Check `parse_error`
         before trusting a 0."""
-        return self._cents
+        return self._raw
 
     @property
     def parse_error(self) -> str | None:
@@ -131,14 +133,14 @@ class FmtCurrency:
         :raises ValueError: If the text was blank or not an amount."""
         if self._parse_error is not None:
             raise ValueError(self._parse_error)
-        return self._cents
+        return self._raw
 
     @property
     def display_value(self) -> str:
         """Amount formatted for the UI (``"1 234,50"``), `""` if unreadable."""
         if self._parse_error is not None:
             return ""
-        units = Decimal(self._cents).scaleb(-2).quantize(
+        units = Decimal(self._raw).scaleb(-2).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
         return f"{units:,.2f}".replace(",", " ").replace(".", ",")
@@ -148,9 +150,9 @@ class FmtCurrency:
         """Why this cannot be the value of a transaction, `None` if it can."""
         if self._parse_error is not None:
             return self._parse_error
-        if self._cents == 0:
+        if self._raw == 0:
             return ZERO
-        if abs(self._cents) > const.MAX_ALLOWED_VALUE:
+        if abs(self._raw) > const.MAX_ALLOWED_VALUE:
             return TOO_LARGE
         return None
 
@@ -160,4 +162,4 @@ class FmtCurrency:
     def __repr__(self) -> str:
         if self._parse_error is not None:
             return f"FmtCurrency(<{self._parse_error}>)"
-        return f"FmtCurrency({self._cents} cents)"
+        return f"FmtCurrency({self._raw} cents)"
