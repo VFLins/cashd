@@ -140,8 +140,10 @@ class FmtCurrency(Formatter):
         """Amount formatted for the UI (``"1 234,50"``), `""` if unreadable."""
         if self._parse_error is not None:
             return ""
-        units = Decimal(self._raw).scaleb(-2).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
+        units = (
+            Decimal(self._raw)
+            .scaleb(-2)
+            .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         )
         return f"{units:,.2f}".replace(",", " ").replace(".", ",")
 
@@ -155,9 +157,6 @@ class FmtCurrency(Formatter):
         if abs(self._raw) > const.MAX_ALLOWED_VALUE:
             return TOO_LARGE
         return None
-
-    def is_valid(self) -> bool:
-        return self.invalid_reason is None
 
     def __repr__(self) -> str:
         if self._parse_error is not None:

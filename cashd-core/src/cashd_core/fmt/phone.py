@@ -16,7 +16,7 @@ class FmtPhone(Formatter):
         """
         self._raw = str(value)
         try:
-            _ = self._validate_phone(self._raw)
+            _ = self._parse_phone(self._raw)
         except phonenumbers.NumberParseException:
             self._parse_error = "Não é um número válido."
         else:
@@ -35,20 +35,13 @@ class FmtPhone(Formatter):
 
     @property
     def value(self) -> str | None:
-        if self.is_valid:
+        if self.is_valid():
             return self._parse_phone(self._raw)
 
     @property
     def display_value(self) -> str:
-        if self._parse_error is not None:
-            return self._parse_phone(self._raw)
-        else:
-            return ""
+        return self.value or ""
 
     @property
     def invalid_reason(self) -> str | None:
-        return self._parse_error or None
-
-    @property
-    def is_valid(self) -> bool:
-        return self.invalid_reason is None
+        return self._parse_error
