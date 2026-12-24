@@ -1,8 +1,8 @@
 from decimal import Decimal
 
-from sqlalchemy.types import Numeric, String, TypeDecorator
+from sqlalchemy.types import Integer, String, TypeDecorator
 
-from .fmt import fmt_currency, fmt_phonenumber, fmt_text
+from cashd_core.fmt import FmtCurrency, FmtPhone, FmtName, FmtRequiredName
 
 
 class RequiredText(TypeDecorator):
@@ -10,10 +10,7 @@ class RequiredText(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return fmt_text(value, required=True)
-
-    def process_result_value(self, value, dialect):
-        return value
+        return FmtRequiredName(value).value
 
 
 class NotRequiredText(TypeDecorator):
@@ -21,10 +18,7 @@ class NotRequiredText(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return fmt_text(value, required=False)
-
-    def process_result_value(self, value, dialect):
-        return value
+        return FmtName(value).value
 
 
 class RequiredStateAcronym(TypeDecorator):
@@ -32,10 +26,7 @@ class RequiredStateAcronym(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return fmt_text(value, required=True).upper()
-
-    def process_result_value(self, value, dialect):
-        return value
+        return FmtRequiredName(value).value.upper()
 
 
 class PhoneNumberText(TypeDecorator):
@@ -43,22 +34,21 @@ class PhoneNumberText(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return fmt_phonenumber(value)
-
-    def process_result_value(self, value, dialect):
-        return value
+        return FmtPhone(value).value
 
 
 class CurrencyAmount(TypeDecorator):
-    impl = Numeric
+    impl = Integer
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return fmt_currency(value)
+        fmt = FmtCurrency(cents=value)
+        if not fmt.is_valid():
+            raise ValueError(fmt.invalid_reason)
+        return fmt.value
 
-    def process_result_value(self, value, dialect):
-        if value:
-            return round(Decimal(value), 2)
+    def coerce_compared_value(self, op, value):
+        return Integer()
 
 
 REQUIRED_TYPES = [RequiredStateAcronym, RequiredText, PhoneNumberText]
