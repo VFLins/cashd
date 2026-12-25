@@ -18,7 +18,7 @@ class NotRequiredText(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        return FmtName(value).value
+        return FmtName(value).value or ""
 
 
 class RequiredStateAcronym(TypeDecorator):
