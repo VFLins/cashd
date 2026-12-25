@@ -146,7 +146,7 @@ class CashdEnv:
         if bkp_on_transac and (remaining > 0):
             self.cfg.set(TransactionsToBackup, remaining - 1)
             return
-        if bkp_on_transac and (remaining == 0):
+        if bkp_on_transac and (remaining <= 1):
             try:
                 self.bkp.create(force=True)
             except BaseException:
