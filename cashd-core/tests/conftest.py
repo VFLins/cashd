@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import Engine, event
 
 from cashd_core import CashdEnv
-from cashd_core.conf import ConfigRepo
+from cashd_core.conf import ConfigRepo, RowsPerPage
 
 from . import mock_data
 
@@ -79,17 +79,15 @@ def filled_file_env(file_env) -> CashdEnv:
 
 
 @pytest.fixture
-def rows_per_page(monkeypatch):
+def rows_per_page(filled_env):
     """Sets the page size used by paginated data sources.
 
     Data sources still read this from the legacy ``prefs`` module, this fixture is the
     only place that knows about it.
     """
-    from types import SimpleNamespace
 
     def set_(n: int):
-        fake = SimpleNamespace(settings=SimpleNamespace(data_tables_rows_per_page=n))
-        monkeypatch.setattr("cashd_core.data.source.base.prefs", fake, raising=False)
+        filled_env.cfg.set(RowsPerPage, n)
 
     set_(10)
     return set_

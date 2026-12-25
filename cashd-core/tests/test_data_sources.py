@@ -262,19 +262,11 @@ def test_searchable_source_needs_search_columns(db_cfg, rows_per_page):
     stmt = select(Customer.Id.label("Id"))
     with pytest.raises(ValueError, match="at least one"):
         _DataSource(
-            db=db,
-            cfg=cfg,
-            select_stmt=stmt,
-            searchable=True,
-            search_colnames=[]
+            db=db, cfg=cfg, select_stmt=stmt, searchable=True, search_colnames=[]
         )
     with pytest.raises(ValueError, match="present in"):
         _DataSource(
-            db=db,
-            cfg=cfg,
-            select_stmt=stmt,
-            searchable=True,
-            search_colnames=["Other"]
+            db=db, cfg=cfg, select_stmt=stmt, searchable=True, search_colnames=["Other"]
         )
 
 
@@ -285,10 +277,7 @@ def test_source_without_pagination(db_cfg, rows_per_page):
     from cashd_core.data.table import Customer
 
     source = _DataSource(
-        db=db,
-        cfg=cfg,
-        select_stmt=select(Customer.Id.label("Id")),
-        paginated=False
+        db=db, cfg=cfg, select_stmt=select(Customer.Id.label("Id")), paginated=False
     )
     assert not source.is_paginated()
     assert source.nrows == N
@@ -329,7 +318,9 @@ def test_receivables_are_ordered_from_latest_to_earliest(db_cfg, rows_per_page):
 @pytest.mark.parametrize(
     ("freq", "fmt"), [("m", "%Y-%m"), ("w", "%Y-%W"), ("d", "%Y-%m-%d")]
 )
-@pytest.mark.parametrize("source_cls", [ReceivablesBalanceSource, ReceivablesAggBalanceSource])
+@pytest.mark.parametrize(
+    "source_cls", [ReceivablesBalanceSource, ReceivablesAggBalanceSource]
+)
 def test_date_format_of_each_frequency(db_cfg, rows_per_page, source_cls, freq, fmt):
     db, cfg = db_cfg
     source = source_cls(db=db, cfg=cfg)
@@ -337,7 +328,9 @@ def test_date_format_of_each_frequency(db_cfg, rows_per_page, source_cls, freq, 
     datetime.strptime(source.current_data[0].Date, fmt)
 
 
-@pytest.mark.parametrize("source_cls", [ReceivablesBalanceSource, ReceivablesAggBalanceSource])
+@pytest.mark.parametrize(
+    "source_cls", [ReceivablesBalanceSource, ReceivablesAggBalanceSource]
+)
 def test_higher_frequency_means_more_rows(db_cfg, rows_per_page, source_cls):
     db, cfg = db_cfg
     source = source_cls(db=db, cfg=cfg)
@@ -350,7 +343,7 @@ def test_higher_frequency_means_more_rows(db_cfg, rows_per_page, source_cls):
 
 
 def test_changing_frequency_resets_the_page(filled_env, rows_per_page):
-    source = CustomerListSource(db=filled_env.db, cfg=filled_env.cfg)
+    source = ReceivablesBalanceSource(db=filled_env.db, cfg=filled_env.cfg)
     source.update_date_format("d")
     source.fetch_next_page()
     assert source.current_page == 2
@@ -404,7 +397,9 @@ def test_last_transactions(db_cfg, rows_per_page):
     rows = source.get_data_slice()
     assert rows[0]._fields == ("Data", "Nome", "Valor")
     assert len(rows) == len(mock_data.transactions)
-    assert to_cents(rows[0].Valor) == mock_data.transactions[-1]["Valor"]  # latest first
+    assert (
+        to_cents(rows[0].Valor) == mock_data.transactions[-1]["Valor"]
+    )  # latest first
 
 
 def test_sources_of_an_empty_database(env, rows_per_page):
