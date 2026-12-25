@@ -222,10 +222,13 @@ class CashdEnv:
         """Detects if dark mode is enabled in a GTK3/4 based GNU/Linux system.
         Will depend on `gsettings` being installed in the system to work properly.
         """
-        result = subprocess.run(
-            ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError:
+            return False
         return "dark" in result.stdout.lower()
