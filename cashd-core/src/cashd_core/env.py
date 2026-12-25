@@ -194,7 +194,7 @@ class CashdEnv:
             case "win32":
                 return self._windows_dark_mode()
             case _:
-                raise Warning(f"Not capable of detecting {platform=} dark mode.")
+                return False
 
     @staticmethod
     def _windows_dark_mode() -> bool:
