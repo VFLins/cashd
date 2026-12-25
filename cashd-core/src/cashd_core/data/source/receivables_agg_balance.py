@@ -67,7 +67,6 @@ class ReceivablesAggBalanceSource(_DataSource):
             label="AcumBalance",
         )
         self._current_page = 1
-        self._fetch_metadata()
         self.SELECT_STMT = (
             select(
                 date_col,
@@ -78,3 +77,4 @@ class ReceivablesAggBalanceSource(_DataSource):
             .group_by(date_col)
             .order_by(date_col.desc())
         )
+        self._fetch_metadata()
