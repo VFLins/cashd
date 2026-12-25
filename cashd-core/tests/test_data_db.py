@@ -89,6 +89,7 @@ def test_memory_databases_are_independent():
 
 # ------------------------------------------------------------------ changing the url
 
+
 def test_changing_url_to_unsupported_keeps_the_database_usable():
     db = DB("sqlite://")
     mock_data.populate(db.engine)
@@ -104,11 +105,11 @@ def test_changing_url_to_unsupported_keeps_the_database_usable():
 def test_url_setter_accepts_only_strings_that_make_a_url():
     db = DB("sqlite://")
     with pytest.raises(Exception):
-        db.url = "not a url"
+        db.change_database("not a url")
 
 
 def test_queries_work_after_the_url_changes(tmp_path):
     db = DB("sqlite://")
-    db.url = f"sqlite:///{tmp_path / 'x.db'}"
+    db.change_database(f"sqlite:///{tmp_path / 'x.db'}")
     with db.engine.connect() as conn:
         assert conn.execute(text("select 1")).scalar() == 1

@@ -155,7 +155,7 @@ class CashdEnv:
             self.cfg.set(TransactionsToBackup, default)
 
     def _validate_transaction(self, obj: Transaction):
-        fmt = FmtCurrency(obj.Valor)
+        fmt = FmtCurrency(cents=obj.Valor or 0)
         if not fmt.is_valid():
             raise ValueError(fmt.invalid_reason)
 

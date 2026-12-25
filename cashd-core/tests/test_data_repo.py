@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import exc
 
 from cashd_core.conf import ConfigRepo
+from cashd_core.fmt.currency import ZERO
 from cashd_core.data import CustomerRepo, TransactionRepo
 from cashd_core.data.repo import TableRepo
 from cashd_core.data.table import Customer, Transaction, get_default_customer
@@ -100,7 +101,9 @@ def test_add_returns_the_new_id(env, customers):
 
 
 def test_add_persists_formatted_values(env, customers):
-    row_id = customers.add(new_customer(env.cfg, PrimeiroNome="joão", Sobrenome="da silva"))
+    row_id = customers.add(
+        new_customer(env.cfg, PrimeiroNome="joão", Sobrenome="da silva")
+    )
     saved = customers.get(row_id)
     assert (saved.PrimeiroNome, saved.Sobrenome) == ("João", "Da Silva")
 
@@ -125,26 +128,25 @@ def test_add_ignores_the_object_id(env, customers):
 
 
 def test_add_transaction(filled_env):
-    repo = filled_env.transactions
+    repo: TransactionRepo = filled_env.transactions
+    tr = Transaction(IdCliente=1, DataTransac=date(1999, 12, 31), Valor=123123)
     before = repo.count()
-    row_id = repo.add(
-        Transaction(IdCliente=1, DataTransac=date(1999, 12, 31), Valor=123123123)
-    )
+    row_id = repo.add(tr)
     assert repo.count() == before + 1
     saved = repo.get(row_id)
     assert saved.DataTransac == date(1999, 12, 31)
-    assert saved.Valor == 123123123
+    assert saved.Valor == 123123
 
 
 def test_add_transaction_requires_a_value(filled_env):
-    with pytest.raises(exc.StatementError):
+    # Missing value treated as zero
+    with pytest.raises(ValueError, match=ZERO):
         filled_env.transactions.add(Transaction(DataTransac=date(2000, 1, 1)))
 
 
-def test_transaction_value_zero_roundtrips(filled_env):
-    repo = filled_env.transactions
-    row_id = repo.add(Transaction(IdCliente=1, DataTransac=date(2000, 1, 1), Valor=0))
-    assert repo.get(row_id).Valor == 0
+def test_transaction_value_zero_raises(filled_env):
+    with pytest.raises(ValueError, match=ZERO):
+        filled_env.transactions.add(Transaction(DataTransac=date(2000, 1, 1), Valor=0))
 
 
 # ------------------------------------------------------------------ update
@@ -166,7 +168,8 @@ def test_update_touches_only_the_given_row(filled_customers):
 
 
 def test_update_without_id_raises(env, customers):
-    with pytest.raises(AttributeError):
+    # Id is None when not set, raises TypeError because expects integer
+    with pytest.raises(TypeError):
         customers.update(new_customer(env.cfg))
 
 
@@ -201,7 +204,9 @@ def test_delete_missing_row_is_a_noop(filled_customers):
 # ------------------------------------------------------------------ customers
 def test_balance_is_the_sum_of_transactions(filled_customers):
     for customer_id in (1, 2, 17, mock_data.N_CUSTOMERS):
-        assert filled_customers.balance(customer_id) == mock_data.balance_of(customer_id)
+        assert filled_customers.balance(customer_id) == mock_data.balance_of(
+            customer_id
+        )
 
 
 def test_balance_of_customer_without_transactions_is_zero(env, customers):
@@ -228,29 +233,51 @@ def test_transactions_of_unknown_customer_is_empty(filled_customers):
 
 
 # ------------------------------------------------------------------ on_add callback
-def test_on_add_is_called_with_the_added_object(env):
+def test_before_add_is_called_with_the_added_object(env):
     seen = []
-    repo = TransactionRepo(env.db.engine, on_add=seen.append)
+    repo = TransactionRepo(env.db.engine, before_add=seen.append)
     tr = Transaction(IdCliente=1, DataTransac=date.today(), Valor=100)
     repo.add(tr)
     assert seen == [tr]
 
 
-def test_on_add_runs_after_the_commit(env):
+def test_before_add_runs_before_the_commit(env):
     repo_ref = {}
     visible = []
 
     def check(_):
         visible.append(repo_ref["repo"].count())
 
-    repo = repo_ref["repo"] = TransactionRepo(env.db.engine, on_add=check)
+    repo = repo_ref["repo"] = TransactionRepo(env.db.engine, before_add=check)
+    repo.add(Transaction(IdCliente=1, DataTransac=date.today(), Valor=100))
+    assert visible == [0]
+    check(None)
+    assert visible == [0, 1]
+
+
+def test_after_add_is_called_with_the_added_object(env):
+    seen = []
+    repo = TransactionRepo(env.db.engine, after_add=seen.append)
+    tr = Transaction(IdCliente=1, DataTransac=date.today(), Valor=100)
+    repo.add(tr)
+    assert seen == [tr]
+
+
+def test_after_add_runs_after_the_commit(env):
+    repo_ref = {}
+    visible = []
+
+    def check(_):
+        visible.append(repo_ref["repo"].count())
+
+    repo = repo_ref["repo"] = TransactionRepo(env.db.engine, after_add=check)
     repo.add(Transaction(IdCliente=1, DataTransac=date.today(), Valor=100))
     assert visible == [1]
 
 
-def test_on_add_is_not_called_when_the_insert_fails(env):
+def test_after_add_is_not_called_when_the_insert_fails(env):
     seen = []
-    repo = TransactionRepo(env.db.engine, on_add=seen.append)
+    repo = TransactionRepo(env.db.engine, after_add=seen.append)
     with pytest.raises(exc.StatementError):
         repo.add(Transaction(DataTransac=date.today()))  # no value
     assert seen == []
@@ -261,11 +288,11 @@ def test_transaction_repo_works_without_callback(env):
     assert repo.add(Transaction(IdCliente=1, DataTransac=date.today(), Valor=1)) == 1
 
 
-def test_error_in_on_add_propagates_but_the_row_is_kept(env):
+def test_error_in_after_add_propagates_but_the_row_is_kept(env):
     def boom(_):
         raise RuntimeError("callback failed")
 
-    repo = TransactionRepo(env.db.engine, on_add=boom)
+    repo = TransactionRepo(env.db.engine, after_add=boom)
     with pytest.raises(RuntimeError):
         repo.add(Transaction(IdCliente=1, DataTransac=date.today(), Valor=1))
     assert repo.count() == 1  # the commit already happened
