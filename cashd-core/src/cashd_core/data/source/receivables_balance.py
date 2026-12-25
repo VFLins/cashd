@@ -58,7 +58,6 @@ class ReceivablesBalanceSource(_DataSource):
             date_format = "%Y-%m-%d"
         date_col = func.strftime(date_format, Transaction.DataTransac).label("Date")
         self._current_page = 1
-        self._fetch_metadata()
         self.SELECT_STMT = (
             select(
                 date_col,
@@ -69,3 +68,4 @@ class ReceivablesBalanceSource(_DataSource):
             .group_by(date_col)
             .order_by(date_col.desc())
         )
+        self._fetch_metadata()
