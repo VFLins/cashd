@@ -39,7 +39,7 @@ class FmtCurrency(Formatter):
 
         ``cents`` and ``text`` are mutually exclusive: pass one or the other,
         never both and never neither. Note that passing ``text=None`` counts as
-        providing ``text`` (treated as blank).
+        not providing ``text``.
 
         :param cents: Amount already in cents (``1250`` for 12.50). Mutually
           exclusive with ``text``.
@@ -50,17 +50,14 @@ class FmtCurrency(Formatter):
         """
         has_cents = cents is not None
         has_text = text is not None
-
         if has_cents and has_text:
             raise TypeError("Provide only one of 'cents' or 'text', not both.")
-        if not has_cents and not has_text:
-            raise TypeError("Provide either 'cents' or 'text'.")
-
         if has_text:
             parsed = type(self).from_text(text)
+        elif has_cents:
+            parsed = type(self).from_cents(cents)
         else:
-            parsed = type(self).from_cents(cents if cents else 0)
-
+            raise TypeError("Provide either 'cents' or 'text'.")
         self._raw = parsed._raw
         self._parse_error = parsed._parse_error
 
