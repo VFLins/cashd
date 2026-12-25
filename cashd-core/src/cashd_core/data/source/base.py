@@ -179,8 +179,7 @@ class _DataSource:
         with Session(self.ENGINE) as ses:
             select_stmt = self.searched_select_stmt(search_text)
             nrows_stmt = select(func.count()).select_from(select_stmt.subquery())
-            self.nrows = ses.execute(nrows_stmt).scalar()
-            self.nrows = 0 if self.nrows is None else self.nrows
+            self.nrows = ses.execute(nrows_stmt).scalar() or 0
         if self.is_paginated():
             # `min_idx`
             if self.nrows < self._rows_per_page:
