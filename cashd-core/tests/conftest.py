@@ -79,7 +79,7 @@ def filled_file_env(file_env) -> CashdEnv:
 
 
 @pytest.fixture
-def rows_per_page(filled_env):
+def rows_per_page(env):
     """Sets the page size used by paginated data sources.
 
     Data sources still read this from the legacy ``prefs`` module, this fixture is the
@@ -87,7 +87,7 @@ def rows_per_page(filled_env):
     """
 
     def set_(n: int):
-        filled_env.cfg.set(RowsPerPage, n)
+        env.cfg.set(RowsPerPage, n)
 
     set_(10)
     return set_

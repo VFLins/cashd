@@ -74,9 +74,10 @@ def test_memory_database_is_shared_between_threads():
         with Session(db.engine) as ses:
             counts.append(ses.query(Customer).count())
 
-    threads = [threading.Thread(target=read) for _ in range(4)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for _ in range(4):
+        t = threading.Thread(target=read)
+        t.start()
+        t.join()
     assert counts == [mock_data.N_CUSTOMERS] * 4
 
 

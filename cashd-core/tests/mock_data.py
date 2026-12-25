@@ -47,7 +47,8 @@ transactions = [
         IdCliente=i // TRANSACTIONS_PER_CUSTOMER + 1,
         CarimboTempo=datetime.combine(_today, datetime.min.time())
         - timedelta(days=N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER - i),
-        DataTransac=_today - timedelta(days=N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER - i),
+        DataTransac=_today
+        - timedelta(days=N_CUSTOMERS * TRANSACTIONS_PER_CUSTOMER - i),
         # in cents; one in every four is a payment (negative)
         Valor=_rng.randint(100, 20000) * (-1 if i % 4 == 3 else 1),
     )
