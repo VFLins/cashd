@@ -24,12 +24,12 @@ class DumpType(StrEnum):
     GZIP = auto()
 
 
-_DUMP_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
-    # binary
+_DUMP_BIN_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
     (b"SQLite format 3\x00", DumpType.SQLITE),
     (b"PGDMP", DumpType.POSTGRESQL),
     (b"\x1f\x8b", DumpType.GZIP),
-    # text
+)
+_DUMP_TEXT_SIGNATURES: tuple[tuple[bytes, DumpType], ...] = (
     (b"-- MySQL dump", DumpType.MYSQL),
     (b"-- MariaDB dump", DumpType.MYSQL),
     (b"-- PostgreSQL database dump", DumpType.POSTGRESQL),
@@ -59,7 +59,10 @@ def identify_dumpfile(file: str | Path, log: FileLog) -> DumpType:
         msg = f"{str(file)!r} does not exist or is not a file."
         log.exception(msg)
         raise FileNotFoundError(msg) from err
-    for signature, name in _DUMP_SIGNATURES:
+    for signature, name in _DUMP_BIN_SIGNATURES:
+        if head.startswith(signature):
+            return name
+    for signature, name in _DUMP_TEXT_SIGNATURES:
         if signature in head:
             return name
     return DumpType.UNKNOWN
