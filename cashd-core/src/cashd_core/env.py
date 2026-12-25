@@ -141,18 +141,18 @@ class CashdEnv:
         )
 
     def _backup_on_transaction(self, obj: Transaction):
-        bkp_on_transac = self.cfg.get(BackupOnTransaction)
-        remaining = self.cfg.get(TransactionsToBackup)
-        if bkp_on_transac and (remaining > 0):
-            self.cfg.set(TransactionsToBackup, remaining - 1)
+        if not self.cfg.get(BackupOnTransaction):
             return
-        if bkp_on_transac and (remaining <= 1):
-            try:
-                self.bkp.create(force=True)
-            except BaseException:
-                self.bkp.log.exception("Backup on transaction returned errors.")
-            default = self.cfg.get(TransactionsPerBackup)
-            self.cfg.set(TransactionsToBackup, default)
+        remaining = self.cfg.get(TransactionsToBackup) - 1
+        if remaining > 0:
+            self.cfg.set(TransactionsToBackup, remaining)
+            return
+        default = self.cfg.get(TransactionsPerBackup)
+        self.cfg.set(TransactionsToBackup, default)
+        try:
+            self.bkp.create(force=True)
+        except Exception:
+            self.bkp.log.exception("Backup on transaction returned errors.")
 
     def _validate_transaction(self, obj: Transaction):
         fmt = FmtCurrency(cents=obj.Valor or 0)
