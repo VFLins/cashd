@@ -4,7 +4,7 @@ authors = [
     {name = "Vitor F. Lins", email = "vflins@live.com"},
 ]
 description = "Core functionality of Cashd and it's variants."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["backend", ""]
 license = {file = "LICENSE"}
 readme = "README.md"
