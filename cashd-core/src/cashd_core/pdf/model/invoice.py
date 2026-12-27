@@ -85,7 +85,7 @@ class _Document:
 
 class CustomerTransactions(_Document):
     def __init__(self, customer_id: int, document_dir: Path, db: DB, cfg: ConfigRepo):
-        self.customer_repo = CustomerRepo(self.db.engine)
+        self.customer_repo = CustomerRepo(db.engine)
         self.customer = self.customer_repo.get(row_id=customer_id)
         now = datetime.now().strftime("%Y-%m-%d_%H-%M-%S.%f")
         super().__init__(

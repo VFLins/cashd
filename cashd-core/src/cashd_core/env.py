@@ -160,7 +160,7 @@ class CashdEnv:
             raise ValueError(fmt.invalid_reason)
 
     def ensure_dirs(self):
-        for dir in [
+        for d in [
             self.cashd_dir,
             self.config_dir,
             self.log_dir,
@@ -168,7 +168,7 @@ class CashdEnv:
             self.documents_dir,
             self.backup_dir,
         ]:
-            dir.mkdir(exist_ok=True, parents=True)
+            d.mkdir(exist_ok=True, parents=True)
 
     def change_db(self, url: str):
         self.db.change_database(url)
