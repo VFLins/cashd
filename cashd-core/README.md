@@ -1,4 +1,4 @@
-Cashd Core <img src="https://raw.githubusercontent.com/VFLins/cashd/refs/heads/main/cashd-server/src/cashd/assets/PNG_LogoIcone.png" width="100" align="left" />
+Cashd Core <img src="https://raw.githubusercontent.com/VFLins/cashd/refs/heads/main/cashd-server/src/cashd/assets/PNG_LogoIcone_cinza.png" width="100" align="left" />
 =================
 
 Esta é a biblioteca que contém tudo o que as edições do **Cashd** têm em comum: banco de dados,
