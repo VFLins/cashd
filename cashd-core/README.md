@@ -1,6 +1,9 @@
 Cashd Core <img src="https://raw.githubusercontent.com/VFLins/cashd/refs/heads/refactor/injectable-database/cashd-server/src/cashd/assets/PNG_LogoIcone_cinza.png" width="100" align="left" />
 =================
 
+![Versão do python: >= 3.11](https://img.shields.io/badge/pythonversion-%3E=3.11-blue?logo=python&logoColor=white&label=Vers%C3%A3o%20do%20Python)
+[![Estilo de código: black](https://img.shields.io/badge/Estilo%20de%20código-Black-000000.svg)](https://github.com/psf/black)
+
 Esta é a biblioteca que contém tudo o que as edições do **Cashd** têm em comum: banco de dados,
 validação e formatação, configurações, logs e backups. Ela não tem interface, quem a usa são os
 aplicativos [Cashd Local](https://github.com/VFLins/cashd/tree/main/cashd-local) e
@@ -235,8 +238,3 @@ Evite `CashdEnv()` sem argumentos nos testes, ele usa os diretórios reais do us
 O banco em memória usa **uma única conexão**, então só serve para acesso de uma thread por vez. Para
 testar acessos simultâneos, use um arquivo temporário:
 `CashdEnv(db_url=f"sqlite:///{tmp_path / 'db.sqlite'}", cashd_dir=tmp_path / "cashd")`.
-
----
-
-![Versão do python: >= 3.11](https://img.shields.io/badge/pythonversion-%3E=3.11-blue?logo=python&logoColor=white&label=Vers%C3%A3o%20do%20Python)
-[![Estilo de código: black](https://img.shields.io/badge/Estilo%20de%20código-Black-000000.svg)](https://github.com/psf/black)
