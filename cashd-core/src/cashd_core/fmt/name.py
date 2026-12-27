@@ -28,7 +28,7 @@ class FmtRequiredName(Formatter):
         except TypeError:
             self._parse_error = NOT_CORECIBLE
         else:
-            if self._raw.strip() == "":
+            if self._raw == "":
                 self._parse_error = IS_REQUIRED
 
     @staticmethod
@@ -37,7 +37,7 @@ class FmtRequiredName(Formatter):
             # Equivalent of NULL in database
             return ""
         string = str(value)
-        if _NAME.fullmatch(string):
+        if _NAME.fullmatch(string.strip()):
             return string
         return ""
 
