@@ -16,15 +16,47 @@ ambientes isolados da produção para testes.
 
 ---
 
-## Instalação
 
-A partir da raiz do repositório:
+# 1 Instalação
 
+Antes de instalar, verifique que você tem todos os requisitos de instalação:
+
+1. Python com `pip` e `venv`;
+2. Git, se for instalar para desenvolvimento do Cashd Core.
+
+Existem dois possíveis motivos você querer instalar o `Cashd Core`:
+
+## 1.1 Para participar do desenvolvimento
+
+Faça o clone do repositório do Cashd e depois entre no diretório de desenvolvimento do Cashd Core.
+
+```bash
+git clone https://github.com/VFLins/cashd.git
+cd cashd/cashd-core
 ```
-pip install -e cashd-core
+
+Depois crie um ambiente virtual e instale com pacotes de desenvolvimento e em modo de edição.
+
+```bash
+python -m venv --prompt cashd-core venv
+source venv/bin/activate # no Windows, apenas: ./venv/Scripts/activate
+pip install -e .[dev]
 ```
 
-## Ambiente
+## 1.2 Para desenvolver algo com a API do Cashd Core
+
+Apenas instale a versão desejada direto do PyPI com `pip`:
+
+```bash
+pip install cashd-core==0.5.0
+```
+
+# 2 Detalhes da API
+
+A partir da versão 0.6.0, o Cashd Core passa a ser construído com uma arquitetura orientada a objetos,
+sendo o principal deles, o `CashdEnv`:
+
+## 2.1 Ambiente do Cashd
 
 ```python
 from pathlib import Path
@@ -47,11 +79,13 @@ O objeto expõe `env.db`, `env.cfg` (configurações), `env.bkp` (backup), `env.
 `env.documents_dir`, `env.config_dir` e `env.log_dir`. Os diretórios são criados quando o ambiente
 é criado.
 
-Ao encerrar, libere as conexões com `env.db.engine.dispose()`.
+Ao encerrar, é recomendado que se libere as conexões com `env.db.engine.dispose()`.
 
-## Clientes e transações
+## 2.2 Clientes e transações
 
-Os repositórios têm a mesma interface:
+As tabelas de clientes e transações possuem uma interface CRUD comum, com alguns métodos extras
+exclusivos de cada um. Estas interfaces são chamadas de repositórios, implementadas no `CashdEnv`
+através dos parâmetros `transactions` e `customers`:
 
 ```python
 from datetime import date, datetime
@@ -79,7 +113,7 @@ env.transactions.add(
 )
 ```
 
-O `CustomerRepo` ainda tem dois métodos próprios:
+Alguns métodos únicas de `CustomerRepo` são:
 
 ```python
 env.customers.balance(customer_id)       # quanto o cliente deve, em centavos
@@ -91,7 +125,7 @@ Valores positivos são compras (aumentam a dívida) e negativos são pagamentos.
 Nomes, estado e telefone são validados e formatados ao gravar (`"maria"` vira `"Maria"`,
 `"ce"` vira `"CE"`). `PrimeiroNome`, `Sobrenome`, `Telefone`, `Cidade` e `Estado` são obrigatórios.
 
-### Regras de `env.transactions`
+### 2.2.1 Regras de `env.transactions`
 
 Esse repositório é criado pelo `CashdEnv` com dois comportamentos já ligados:
 
@@ -101,7 +135,7 @@ Esse repositório é criado pelo `CashdEnv` com dois comportamentos já ligados:
 
 Um `TransactionRepo(engine)` criado sozinho, fora do `CashdEnv`, não faz nenhuma das duas coisas.
 
-## Formatação e validação
+## 2.3 Formatação e validação
 
 As classes de `cashd_core.fmt` convertem o que o usuário digitou e dizem se é válido, sem tocar no
 banco de dados:
@@ -124,7 +158,7 @@ FmtRequiredName("ana maria").value      # "Ana Maria"
 `FmtCurrency` exige exatamente um dos argumentos: `text=` para o que foi digitado (em reais) ou
 `cents=` para um inteiro que já está em centavos. Passar os dois, ou nenhum, levanta `TypeError`.
 
-## Listas para a interface
+## 2.4 Listas para a interface
 
 As fontes de dados entregam as linhas prontas para exibir, com paginação e busca. Todas são criadas
 com `db` e `cfg`:
@@ -183,7 +217,7 @@ certo. As disponíveis em `cashd_core.conf`:
 Para criar uma nova, herde de `TextOption`, `IntOption`, `BoolOption` ou `ListOption` e defina
 `key` e `default`.
 
-## Backup
+## 2.5 Backup
 
 ```python
 from cashd_core.conf import BackupPlaces
@@ -207,7 +241,7 @@ env.bkp.restore(file)                # substitui o banco atual pelo conteúdo de
 Só há implementação de backup para **SQLite**. Cada tipo de banco tem seu próprio fluxo e não há
 importação entre eles.
 
-## Trocar de banco de dados
+## 2.6 Trocar de banco de dados
 
 ```python
 env.change_db("sqlite:///outro_banco.db")
@@ -217,7 +251,7 @@ Reconecta `env.db` e recria `env.bkp` para o novo banco. URLs de bancos sem supo
 `NotImplementedError`. Os repositórios devem ser pedidos de novo ao `env` depois da troca
 (`env.customers` e `env.transactions` já fazem isso a cada acesso).
 
-## Testes
+## 2.7 Testes
 
 Para testar sem tocar nos arquivos de produção, crie o ambiente com banco em memória e diretórios
 temporários:
