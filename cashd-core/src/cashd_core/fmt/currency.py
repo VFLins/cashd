@@ -48,6 +48,8 @@ class FmtCurrency(Formatter):
         :raises TypeError: If both ``cents`` and ``text`` are provided, if
           neither is provided, or if the supplied argument has the wrong type.
         """
+        self._parse_error = None
+        self._raw = None
         has_cents = cents is not None
         has_text = text is not None
         if has_cents and has_text:
