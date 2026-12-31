@@ -15,9 +15,10 @@ dev = [
 dynamic = ["version"]
 name = "cashd"
 dependencies = [
+    "toga-qt[pyside6]==0.5.7; sys_platform=='win32'",
+    "toga-gtk==0.5.7; sys_platform=='linux'",
     "cashd-core==0.5.2",
     "briefcase",
-    "toga==0.5.7",
     "sqlalchemy==2.*",
     "phonenumbers",
     "pillow",
