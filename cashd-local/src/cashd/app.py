@@ -19,6 +19,11 @@ from cashd import pages, const, style
 class Cashd(toga.App):
     def startup(self):
         """Construct and show the Toga application."""
+        if toga.platform.backend == "toga_qt":
+            from PySide6.QtCore import Qt
+
+            self._impl.native.styleHints().setColorScheme(Qt.ColorScheme.Light)
+            self._impl.native.setStyle("fusion")
 
         self.main_section = pages.TransacSection(app=self)
         self.stats_section = pages.StatisticsSection(app=self)

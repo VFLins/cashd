@@ -1,6 +1,6 @@
 import toga
-from cashd_core.data import tbl_clientes, CustomerListSource
 from cashd_core.const import NA_VALUE
+from cashd_core.data import CustomerListSource, tbl_clientes
 from toga.app import App
 from toga.style import Pack
 

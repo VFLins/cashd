@@ -61,6 +61,11 @@ class GroupBox(toga.Widget):
 
             return Impl(interface=self)
 
+        if backend == "toga_qt":
+            from .qt.groupbox import GroupBox as Impl
+
+            return Impl(interface=self)
+
         raise NotImplementedError(f"No GroupBox implementation for backend: {backend}")
 
     @property
