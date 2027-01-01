@@ -15,13 +15,17 @@ from toga.style.pack import ROW
 from cashd_core import prefs, backup
 from cashd import pages, const, style
 
+if toga.platform.backend == "toga_qt":
+    from PySide6.QtCore import Qt
+    from cashd.tweak import qt as tweak
+
 
 class Cashd(toga.App):
     def startup(self):
         """Construct and show the Toga application."""
-        if toga.platform.backend == "toga_qt":
-            from PySide6.QtCore import Qt
 
+        if toga.platform.backend == "toga_qt":
+            tweak.font.set_base_font_size(11)
             self._impl.native.styleHints().setColorScheme(Qt.ColorScheme.Light)
             self._impl.native.setStyle("fusion")
 
