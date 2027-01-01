@@ -58,19 +58,11 @@ def set_col_alignments(table: Table, alignments: list[Literal["l", "c", "r"]]):
 def user_input(widget_type: Type[Widget]) -> Pack:
     """Returns the default style for the user input's form element."""
     if widget_type in [TextInput, Button]:
-        out = Pack(
-            margin=(0, 5),
-            width=160,
-            font_size=const.FONT_SIZE,
-        )
+        out = Pack(margin=(0, 5), width=160)
     elif widget_type is NumberInput:
         out = _system_based_number_input_style()
     elif widget_type is Selection:
-        out = Pack(
-            margin=(0, 5),
-            width=110,
-            font_size=const.FONT_SIZE,
-        )
+        out = Pack(margin=(0, 5), width=110)
     else:
         out = Pack()
     return out
@@ -82,7 +74,7 @@ def selection_width():
     return const.FONT_SIZE * 12
 
 
-BUTTON_STYLE = Pack(width=120, margin=(30, 20), font_size=const.FONT_SIZE)
+BUTTON_STYLE = Pack(width=120, margin=(30, 20))
 SMALL_BUTTON = Pack(
     font_size=const.FONT_SIZE - 2, margin=(5, 5, 5, 0), width=68, height=24
 )
@@ -121,11 +113,10 @@ PAGE_BODY = Pack(
 TABLE_OF_DATA = Pack(
     flex=1, font_size=const.FONT_SIZE, width=const.FORM_WIDTH, align_items="start"
 )
-INLINE_LABEL = Pack(font_size=const.FONT_SIZE + 1, margin=15)
+INLINE_LABEL = Pack(margin=15)
 GENERIC_LABEL = Pack(
     width=const.CONTENT_WIDTH,
     align_items="start",
-    font_size=const.SMALL_FONT_SIZE,
     margin=(0, 0, 22, 0),
 )
 SHORT_FIELD = Pack(margin=8, width=180, font_size=const.FONT_SIZE)

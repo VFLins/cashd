@@ -90,7 +90,7 @@ class _DataInteractor:
             self.refresh()
 
         self.search_field = toga.TextInput(
-            style=Pack(font_size=const.FONT_SIZE, flex=1),
+            style=Pack(flex=1),
             placeholder="Pesquisa",
             on_change=run_search,
         )
@@ -103,9 +103,7 @@ class _DataInteractor:
         """Used by `_DataInteractor`'s children to define the controls that should
         appear below the data widget.
         """
-        self.page_label = toga.Label(
-            "", style=Pack(font_size=const.FONT_SIZE - 2, margin=(5, 5, 5, 0))
-        )
+        self.page_label = toga.Label("", style=Pack(margin=(5, 5, 5, 0)))
         if self._datasource.is_paginated():
             self.bottom_controls = toga.Box(
                 style=ROW_OF_BUTTONS,

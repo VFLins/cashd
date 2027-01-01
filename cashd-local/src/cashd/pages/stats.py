@@ -42,7 +42,6 @@ TIME_GROUP_OPTIONS = [
 
 
 class StatisticsSection(BaseSection):
-
     def __init__(self, app: App):
         super().__init__(app)
 
@@ -67,14 +66,14 @@ class StatisticsSection(BaseSection):
 
         self.transaction_history_table = PaginatedTable(
             datasource=data.LastTransactionsSource(),
-            style=Pack(flex=1, font_size=const.FONT_SIZE, width=const.CONTENT_WIDTH),
+            style=Pack(flex=1, width=const.CONTENT_WIDTH),
             columns=["Data", "Cliente", "Valor"],
         )
         """Table containing data of every transaction registered recently, most recent first."""
         set_col_alignments(self.transaction_history_table.data_widget, ["l", "l", "r"])
 
         self.highest_amounts_table = PaginatedTable(
-            style=Pack(flex=1, font_size=const.FONT_SIZE, width=const.CONTENT_WIDTH),
+            style=Pack(flex=1, width=const.CONTENT_WIDTH),
             columns=["Cliente", "Saldo atual"],
             datasource=data.HighestAmountsSource(),
         )
@@ -90,7 +89,7 @@ class StatisticsSection(BaseSection):
         set_col_alignments(self.inactive_customers_table.data_widget, ["l", "l", "r"])
 
         self.transac_balance_table = PaginatedTable(
-            style=Pack(flex=1, font_size=const.FONT_SIZE),
+            style=Pack(flex=1),
             columns=["Data", "Compras", "Abatimentos", "Saldo"],
             datasource=data.TransactionBalanceSource(),
         )
@@ -100,7 +99,7 @@ class StatisticsSection(BaseSection):
         set_col_alignments(self.transac_balance_table.data_widget, ["l", "r", "r", "r"])
 
         self.aggregated_amount_table = PaginatedTable(
-            style=Pack(flex=1, font_size=const.FONT_SIZE),
+            style=Pack(flex=1),
             columns=["Data", "Compras", "Abatimentos", "Saldo acumulado"],
             datasource=data.AggregatedAmountSource(),
         )

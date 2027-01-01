@@ -122,10 +122,9 @@ class ConfigSection(BaseSection):
             title="Backup ao registrar transações",
             on_change=self.upd_backup_on_transaction,
             style=Pack(
-                font_size=10 if toga.backend == "toga_winforms" else 11,
                 direction="column",
                 width=const.FORM_WIDTH,
-                margin_top=40 if toga.backend == "toga_winforms" else 15,
+                margin_top=40 if toga.backend == "toga_qt" else 15,
                 margin_bottom=4,
             ),
             children=[

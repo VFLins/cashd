@@ -40,7 +40,7 @@ class Cashd(toga.App):
         self.responsive_layout_task.add_done_callback(self._listener_finished)
 
         self.main_box = toga.ScrollContainer(
-            style=Pack(direction=ROW, flex=1, font_size=const.BIG_FONT_SIZE),
+            style=Pack(direction=ROW, flex=1),
             content=self.main_section.full_contents,
         )
 
