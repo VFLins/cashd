@@ -5,12 +5,28 @@ from PySide6.QtWidgets import QGroupBox, QStyle, QStyleOptionGroupBox
 from toga_qt.widgets.base import Widget
 from travertino.size import at_least
 
+# Places the title (and checkbox) over the top border, as in GTK.
+STYLE = """
+QGroupBox {
+    border: 1px solid #b4b4b4;
+    border-radius: 4px;
+    margin-top: 0.65em;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 8px;
+    padding: 0 4px;
+}
+"""
+
 
 class GroupBox(Widget):
     """GroupBox implementation in Qt."""
 
     def create(self):
         self.native = QGroupBox()
+        self.native.setStyleSheet(STYLE)
         self.native.toggled.connect(self.checked_changed)
         # Kept while the checkbox is hidden, as in the GTK implementation.
         self._checked = False
@@ -65,4 +81,5 @@ class GroupBox(Widget):
         contents = self.native.style().subControlRect(
             QStyle.CC_GroupBox, option, QStyle.SC_GroupBoxContents, self.native
         )
-        return contents.top() + 4, 6, 6, 6
+        extra = 8 if self.native.isCheckable() else 4
+        return contents.top() + extra, 6, 6, 6
