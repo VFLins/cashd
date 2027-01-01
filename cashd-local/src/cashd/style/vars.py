@@ -35,24 +35,65 @@ def set_col_alignments(table: Table, alignments: list[Literal["l", "c", "r"]]):
     native_table = table._impl.native
     match backend:
         case "toga_winforms":
-            align_map = {"l": h_align.Left, "c": h_align.Center, "r": h_align.Right}
-            for i, al in enumerate(alignments):
-                native_table.Columns[i].TextAlign = align_map[al]
+            winforms_align_cols(native_table, alignments)
         case "toga_gtk":
-            native_table = native_table.get_child()
-            align_map = {"l": 0.0, "c": 0.5, "r": 1.0}
-            for i, al in enumerate(alignments):
-                # Align heading
-                column = native_table.get_column(i)
-                column.set_alignment(align_map[al])
-                # Toga-GTK cells include [Gtk.CellRendererPixbuf, Gtk.CellRendererText]
-                # Setting alignment only to the text renderer
-                cell_text = column.get_cells()[1]
-                cell_text.set_property("xalign", align_map[al])
-            # Redraw table with new alignment
-            native_table.queue_draw()
+            gtk_align_cols(native_table, alignments)
+        case "toga_qt":
+            qt_align_cols(native_table, alignments)
         case _:
             print(f"Cannot set table alignment on {platform=}")
+
+
+def winforms_align_cols(native_table, alignments: list[Literal["l", "c", "r"]]):
+    if backend != "toga_winforms":
+        raise ImportError("This must be called under toga.backend='toga_winforms'")
+
+    align_map = {"l": h_align.Left, "c": h_align.Center, "r": h_align.Right}
+    for i, al in enumerate(alignments):
+        native_table.Columns[i].TextAlign = align_map[al]
+
+
+def gtk_align_cols(native_table, alignments: list[Literal["l", "c", "r"]]):
+    if backend != "toga_gtk":
+        raise ImportError("This must be called under toga.backend='toga_gtk'")
+
+    native_table = native_table.get_child()
+    align_map = {"l": 0.0, "c": 0.5, "r": 1.0}
+    for i, al in enumerate(alignments):
+        # Align heading
+        column = native_table.get_column(i)
+        column.set_alignment(align_map[al])
+        # Toga-GTK cells include [Gtk.CellRendererPixbuf, Gtk.CellRendererText]
+        # Setting alignment only to the text renderer
+        cell_text = column.get_cells()[1]
+        cell_text.set_property("xalign", align_map[al])
+    # Redraw table with new alignment
+    native_table.queue_draw()
+
+
+def qt_align_cols(native_table, alignments: list[Literal["l", "c", "r"]]):
+    if backend != "toga_qt":
+        raise ImportError("This must be called under toga.backend='toga_qt'")
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QStyledItemDelegate
+
+    class AlignDelegate(QStyledItemDelegate):
+        def __init__(self, alignment, parent):
+            super().__init__(parent)
+            self.alignment = alignment
+
+        def initStyleOption(self, option, index):
+            super().initStyleOption(option, index)
+            option.displayAlignment = self.alignment | Qt.AlignmentFlag.AlignVCenter
+
+    flags = {
+        "l": Qt.AlignmentFlag.AlignLeft,
+        "c": Qt.AlignmentFlag.AlignHCenter,
+        "r": Qt.AlignmentFlag.AlignRight,
+    }
+    for i, al in enumerate(alignments):
+        native_table.setItemDelegateForColumn(i, AlignDelegate(flags[al], native_table))
 
 
 def user_input(widget_type: Type[Widget]) -> Pack:
