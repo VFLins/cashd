@@ -14,12 +14,7 @@ from toga.style.pack import ROW
 
 from cashd_core import CashdEnv
 from cashd_core.conf import ForceBackupOnClose
-from cashd import pages, const, style
-
-
-if toga.platform.backend == "toga_qt":
-    from PySide6.QtCore import Qt
-    from cashd.tweak import qt as tweak
+from cashd import pages, const, style, tweak
 
 
 ENV = CashdEnv()
@@ -39,10 +34,8 @@ class Cashd(toga.App):
     def startup(self):
         """Construct and show the Toga application."""
 
-        if toga.platform.backend == "toga_qt":
-            tweak.font.set_base_font_size(10)
-            self._impl.native.styleHints().setColorScheme(Qt.ColorScheme.Light)
-            self._impl.native.setStyle("fusion")
+        tweak.font.set_base_font_size(10)
+        tweak.theme.set_theme(app=self)
 
         self.main_section = pages.TransacSection(app=self, env=self.env)
         self.stats_section = pages.StatisticsSection(app=self, env=self.env)
@@ -65,7 +58,7 @@ class Cashd(toga.App):
 
         self.main_window = toga.MainWindow(
             title=self.formal_name,
-            size=(800, 640),
+            size=(800, 600),
             resizable=True,
             on_close=self.on_close,
         )

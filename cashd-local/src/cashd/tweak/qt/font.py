@@ -7,7 +7,7 @@ from toga_qt.fonts import Font
 _original_assign = Font._assign_native
 
 
-def set_base_font_size(size):
+def set_base_font_size(size: int):
     """Call at the start of startup(), before creating any widget."""
 
     def assign(self, font):

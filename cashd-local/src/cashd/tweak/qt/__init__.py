@@ -1,1 +1,2 @@
-from . import font
+from . import font, theme
+
