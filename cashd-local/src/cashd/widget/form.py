@@ -8,7 +8,8 @@ import toga
 from toga.style import Pack
 from toga.style.pack import COLUMN, ROW
 
-from cashd_core import data
+from cashd_core.data import table
+from cashd_core.data.type import RequiredStateAcronym, REQUIRED_TYPES
 from cashd import const
 from cashd.style.compose import ComposedBox, mod
 from cashd.style.vars import (
@@ -17,7 +18,6 @@ from cashd.style.vars import (
 
 
 class FormField(toga.Box):
-
     def __new__(
         self,
         label: str,
@@ -89,7 +89,7 @@ class FormHandler:
 
     def add_table_fields(
         self,
-        table: data.dec_base = data.tbl_clientes(),
+        table: table.DecBase = table.Customer(),
         id: str | None = None,
         style: Pack | None = None,
     ):
@@ -97,7 +97,7 @@ class FormHandler:
         will be handled as its `FormField.id`, and each form field can be fetched as
         `self.fields['colname']`.
 
-        :param table: Declared table, child of `cashd.data.dec_base`.
+        :param table: Declared table, child of `cashd_core.data.table.DecBase`.
         :param id: Base ID value to be passed to the fields.
         :param style: Common stylesheet to apply to the container.
         """
@@ -195,12 +195,12 @@ def unique_strings(lst: List[str]) -> List[str]:
 
 
 def build_form_field(
-    table: data.dec_base,
+    table: table.DecBase,
     fieldname: str,
     on_change: Callable | None = None,
 ) -> FormField:
     """Builds a `FormField` for a table's field."""
-    if table.types[fieldname] is data.RequiredStateAcronym:
+    if table.types[fieldname] is RequiredStateAcronym:
         val = getattr(table, fieldname, "")
         widget = toga.Selection(
             value=(val if val in const.ESTADOS else const.ESTADOS[0]),
@@ -215,12 +215,12 @@ def build_form_field(
         label=table.display_names[fieldname],
         input_widget=widget,
         id=fieldname,
-        is_required=(table.types[fieldname] in data.REQUIRED_TYPES),
+        is_required=(table.types[fieldname] in REQUIRED_TYPES),
     )
 
 
 def get_form_fields(
-    table: data.dec_base,
+    table: table.DecBase,
     on_change: Callable | None = None,
 ) -> List[FormField]:
     fieldnames = table.display_names.keys()

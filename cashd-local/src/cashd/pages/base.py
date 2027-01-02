@@ -1,15 +1,17 @@
 from asyncio import sleep, CancelledError
 from toga.app import App
 from cashd import const
+from cashd_core import CashdEnv
 import logging
 
 
 class BaseSection:
     """Includes default methods for any custom section."""
 
-    def __init__(self, app: App):
+    def __init__(self, app: App, env: CashdEnv):
         """Define all dynamic widgets and containers of this section."""
         self.app = app
+        self.env = env
 
     def update_data_widgets(self):
         """Updates all data widgets of this section from their respective data

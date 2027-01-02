@@ -1,6 +1,8 @@
 import toga
-from cashd_core.const import NA_VALUE
-from cashd_core.data import CustomerListSource, tbl_clientes
+from cashd_core import CashdEnv
+from cashd_core.data.source import CustomerListSource
+from cashd_core.data.table import Customer
+from cashd_core.fmt import FmtCurrency
 from toga.app import App
 from toga.style import Pack
 
@@ -13,13 +15,10 @@ from . import history, info, insert
 
 
 class TransacSection(BaseSection):
-    SELECTED_CUSTOMER = tbl_clientes()
-    CUSTOMER_LIST = CustomerListSource()
-
     @property
     def HELP_MSG(self) -> str:
         """Help message for the user based on the current state of this section."""
-        if tbl_clientes().table_is_empty():
+        if self.env.customers.is_empty():
             return (
                 'Cadastre um cliente em "Novo cliente" para\n'
                 "começar a registrar transações."
@@ -33,8 +32,10 @@ class TransacSection(BaseSection):
         else:
             return "Selecione um cliente para registrar uma transação."
 
-    def __init__(self, app: App):
-        super().__init__(app)
+    def __init__(self, app: App, env: CashdEnv):
+        super().__init__(app, env)
+        self.SELECTED_CUSTOMER = Customer()
+        self.CUSTOMER_LIST = CustomerListSource(db=env.db, cfg=env.cfg)
 
         self.subsection_add_transac = insert.Subsection(parent=self)
         self.subsection_history = history.Subsection(parent=self)
@@ -165,7 +166,8 @@ class TransacSection(BaseSection):
             self.actions_button.enabled = False
             return
         print(f"selected: {widget.selection}")
-        self.SELECTED_CUSTOMER.read(row_id=widget.selection.id)
+        customer = self.env.customers.get(widget.selection.id)
+        self.SELECTED_CUSTOMER = customer
         self._upd_selected_info()
         self.subsection_add_transac.amount_input.enabled = True
         self.subsection_history.export_button.enabled = True
@@ -175,14 +177,16 @@ class TransacSection(BaseSection):
         """Refresh widgets state assuming a customer is selected."""
         customer = self.SELECTED_CUSTOMER
         if (type(customer.Id) is int) and (customer.Id > 0):
-            customer.read(customer.Id)
+            owed_amount = self.env.customers.balance(customer.Id)
         self.help_msg.text = (
-            f"Nome: {customer.NomeCompleto}\n"
-            f"Local: {customer.Local}\n"
-            f"Saldo devedor: R$ {customer.Saldo}"
+            f"Nome: {customer.get_fullname()}\n"
+            f"Local: {customer.get_place()}\n"
+            f"Saldo devedor: R$ {FmtCurrency(cents=owed_amount).display_value}"
         )
         self.actions_section.current_tab = 0
-        self.subsection_history.table.data = customer.Transacs
+        self.subsection_history.table.data = self.env.customers.transactions(
+            customer.Id
+        )
         self.subsection_customer_info.form.clear()
         self.subsection_customer_info.form.add_table_fields(customer)
 
@@ -229,6 +233,6 @@ class TransacSection(BaseSection):
         else:
             self.set_layout_1(w)
         self.layout_id = expected_layout_id
-        if self.SELECTED_CUSTOMER.Saldo == NA_VALUE:
+        if self.SELECTED_CUSTOMER.Id is None:
             # update help message if no customer is selected
             self.help_msg.text = self.HELP_MSG

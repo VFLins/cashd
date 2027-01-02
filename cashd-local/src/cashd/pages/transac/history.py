@@ -1,12 +1,12 @@
-import sys
 import toga
-from typing import TYPE_CHECKING
-from toga.style import Pack
-from typing import Callable
 
-from cashd_core import pdf, data
+from toga.sources import AccessorColumn
+from toga.style import Pack
+from typing import TYPE_CHECKING
+
+from cashd_core import pdf
+from cashd_core.fmt import FmtCurrency
 from cashd.style.compose import mod, ComposedBox
-from cashd.widget.elems import form_options
 from cashd.style.vars import set_col_alignments
 
 
@@ -17,12 +17,15 @@ if TYPE_CHECKING:
 class Subsection:
     def __init__(self, parent: "TransacSection"):
         self.parent = parent
+        customer = parent.SELECTED_CUSTOMER
 
         self.table = toga.Table(
             style=Pack(flex=1, width=300, margin=(8, 0)),
-            data=parent.SELECTED_CUSTOMER.Transacs,
-            columns=["Data", "Valor (R$)"],
-            accessors=("data", "valor"),
+            data=parent.env.customers.transactions(customer.Id),
+            columns=[
+                AccessorColumn(heading="Data", accessor="DataTransac"),
+                AccessorColumn(heading="Valor (R$)", accessor="FmtValor"),
+            ],
             on_select=self.select_transac,
         )
         """Table containing all transactions of the currently selected customer."""
@@ -71,12 +74,17 @@ class Subsection:
     async def export_transac(self, widget: toga.Button):
         customer = self.parent.SELECTED_CUSTOMER
         try:
-            doc = pdf.model.invoice.CustomerTransactions(customer_id=customer.Id)
+            doc = pdf.model.invoice.CustomerTransactions(
+                customer_id=customer.Id,
+                document_dir=self.parent.env.documents_dir,
+                db=self.parent.env.db,
+                cfg=self.parent.env.cfg,
+            )
             doc.render()
         except ValueError:
-            error = ErrorDialog(
-                "Erro processando conteúdo do documento",
-                "Um conjunto de caractéres inválidos foram encontrados nas "
+            error = toga.ErrorDialog(
+                title="Erro processando conteúdo do documento",
+                message="Um conjunto de caractéres inválidos foram encontrados nas "
                 "informações da empresa, corrija os dados inseridos em:\n\n"
                 "Configurações > Informações da empresa\n\ne tente novamente.",
             )
@@ -91,7 +99,7 @@ class Subsection:
 
     async def remove_transac(self, widget: toga.Button):
         try:
-            transac_id = self.table.selection.id
+            transac_id = self.table.selection.Id
         except AttributeError:
             # Will raise this if somehow there aren't any rows
             # selected but the button is enabled and clicked.
@@ -99,18 +107,15 @@ class Subsection:
             # 'on_lose_focus' trigger.
             widget.enabled = False
         else:
-            transac = data.tbl_transacoes()
-            transac.read(row_id=transac_id)
-            transac_value = f"R$ {transac.Valor/100}".replace(".", ",")
+            transac = self.parent.env.transactions.get(transac_id)
+            value = FmtCurrency(cents=transac.Valor)
             confirm = toga.ConfirmDialog(
                 title="Remover transação?",
-                message=f"Data: {transac.DataTransac}\nValor: {transac_value}",
+                message=f"Data: {transac.DataTransac}\nValor: {value.display_value}",
             )
             if await widget.app.dialog(confirm):
-                transac.delete()
+                self.parent.env.transactions.delete(transac_id)
                 self.parent._upd_selected_info()
-                # clear table before filling to avoid glitches from winforms
-                self.table.data = []
                 customer = self.parent.SELECTED_CUSTOMER
-                self.table.data = customer.Transacs
-                print(f"Removed {transac_id=} from {customer.NomeCompleto}")
+                self.table.data = self.parent.env.customers.transactions(customer.Id)
+                print(f"Removed {transac_id=} from {customer.get_fullname()}")

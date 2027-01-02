@@ -2,7 +2,8 @@ import toga
 from toga.style import Pack
 from toga.app import App
 
-from cashd_core import data
+from cashd_core import CashdEnv
+from cashd_core.data import table
 from .base import BaseSection
 from cashd import style, widget
 from cashd.style.compose import ComposedBox, mod
@@ -14,12 +15,13 @@ from cashd.widget.form import FormHandler
 
 
 class CreateCustomerSection(BaseSection):
-
-    def __init__(self, app: App):
-        super().__init__(app)
+    def __init__(self, app: App, env: CashdEnv):
+        super().__init__(app, env)
         # Winforms erroes if this class is instantiated outside a class function
         self.customer_form = FormHandler(n_cols=2, on_change=self.change_fields)
-        self.customer_form.add_table_fields(table=data.get_default_customer())
+        self.customer_form.add_table_fields(
+            table=table.get_default_customer(cfg=self.env.cfg)
+        )
 
         self.undo_button = toga.Button(
             "Desfazer",
@@ -56,9 +58,9 @@ class CreateCustomerSection(BaseSection):
 
     def confirm_changes(self, widget: toga.Widget):
         new_data = self.customer_form.data
-        customer = data.tbl_clientes(**new_data)
+        customer = table.Customer(**new_data)
         try:
-            customer.write()
+            self.env.customers.add(customer)
             print(f"Novo cliente adicionado: {new_data}")
         except ValueError as err:
             print(err)
@@ -76,7 +78,9 @@ class CreateCustomerSection(BaseSection):
     def update_data_widgets(self):
         """Overrides inherited method, resets form to the default values."""
         self.customer_form.clear()
-        self.customer_form.add_table_fields(table=data.get_default_customer())
+        self.customer_form.add_table_fields(
+            table=table.get_default_customer(cfg=self.env.cfg)
+        )
 
     async def rearrange_widgets(self):
         width, _ = self.window_size

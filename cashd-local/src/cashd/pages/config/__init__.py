@@ -1,4 +1,5 @@
 from sys import platform
+from traceback import format_exc
 
 import toga
 from toga.app import App
@@ -7,11 +8,25 @@ from toga.dialogs import (
     SelectFolderDialog,
     OpenFileDialog,
     InfoDialog,
-    ErrorDialog,
+    StackTraceDialog,
 )
 
-from cashd_core import prefs, const
-from cashd import backup, widget
+from cashd_core import CashdEnv, const
+from cashd_core.conf import (
+    AreaCodeNumber,
+    BackupPlaces,
+    BackupOnTransaction,
+    CompanyName,
+    CompanyAddress,
+    CompanyContact,
+    DefaultState,
+    DefaultCity,
+    ForceBackupOnClose,
+    RowsPerPage,
+    TransactionsPerBackup,
+    TransactionsToBackup,
+)
+from cashd import widget
 from cashd.style.vars import (
     user_input,
     HEADING,
@@ -23,8 +38,8 @@ from cashd.style.compose import ComposedBox, mod
 
 
 class ConfigSection(BaseSection):
-    def __init__(self, app: App):
-        super().__init__(app)
+    def __init__(self, app: App, env: CashdEnv):
+        super().__init__(app, env)
 
         self.company_info = widget.form.FormHandler(n_cols=1)
         self.company_info.add_fields(
@@ -32,22 +47,22 @@ class ConfigSection(BaseSection):
                 widget.form.FormField(
                     label="Nome da empresa",
                     input_widget=toga.TextInput(
-                        value=prefs.CompanyName.get(),
-                        on_change=lambda w: prefs.CompanyName.set(w.value),
+                        value=self.env.cfg.get(CompanyName),
+                        on_change=lambda w: self.env.cfg.set(CompanyName, w.value),
                     ),
                 ),
                 widget.form.FormField(
                     label="Local",
                     input_widget=toga.TextInput(
-                        value=prefs.CompanyAddress.get(),
-                        on_change=lambda w: prefs.CompanyAddress.set(w.value),
+                        value=self.env.cfg.get(CompanyAddress),
+                        on_change=lambda w: self.env.cfg.set(CompanyAddress, w.value),
                     ),
                 ),
                 widget.form.FormField(
                     label="Informação de contato",
                     input_widget=toga.TextInput(
-                        value=prefs.CompanyContact.get(),
-                        on_change=lambda w: prefs.CompanyContact.set(w.value),
+                        value=self.env.cfg.get(CompanyContact),
+                        on_change=lambda w: self.env.cfg.set(CompanyContact, w.value),
                     ),
                 ),
             ],
@@ -62,15 +77,15 @@ class ConfigSection(BaseSection):
                     label="Estado",
                     input_widget=toga.Selection(
                         items=const.ESTADOS,
-                        value=prefs.settings.default_state,
-                        on_change=self.set_default_state,
+                        value=self.env.cfg.get(DefaultState),
+                        on_change=lambda w: self.env.cfg.set(DefaultState, w.value),
                     ),
                 ),
                 widget.form.FormField(
                     label="Cidade",
                     input_widget=toga.TextInput(
-                        value=prefs.settings.default_city,
-                        on_change=self.set_default_city,
+                        value=self.env.cfg.get(DefaultCity),
+                        on_change=lambda w: self.env.cfg.set(DefaultCity, w.value),
                         on_lose_focus=self.set_title_case,
                     ),
                 ),
@@ -78,15 +93,15 @@ class ConfigSection(BaseSection):
                     label="Número de DDD",
                     input_widget=toga.Selection(
                         items=const.DDD,
-                        value=prefs.AreaCodeNumber.get(),
-                        on_change=lambda w: prefs.AreaCodeNumber.set(w.value),
+                        value=self.env.cfg.get(AreaCodeNumber),
+                        on_change=lambda w: self.env.cfg.set(AreaCodeNumber, w.value),
                     ),
                 ),
                 widget.form.FormField(
                     label="Linhas por página",
                     input_widget=toga.NumberInput(
-                        value=prefs.settings.data_tables_rows_per_page,
-                        on_change=self.set_rows_per_page,
+                        value=self.env.cfg.get(RowsPerPage),
+                        on_change=lambda w: self.env.cfg.set(RowsPerPage, int(w.value)),
                         max=500,
                         min=50,
                         step=10,
@@ -95,14 +110,16 @@ class ConfigSection(BaseSection):
             ]
         )
 
-        self.backup_places_list = widget.elems.ListOfItems(
-            datasource=backup.BackupPlacesSource(),
-            columns=["value"],
-            show_headings=False,
-            on_add=self.add_backup_dir,
-            on_rm=self.rm_backup_dir,
-            label_text="Locais de backup",
-            style=Pack(width=const.FORM_WIDTH),
+        self.backup_places = toga.Table(
+            columns=["Local"], show_headings=False, data=self.env.cfg.get(BackupPlaces)
+        )
+        self.backup_places_actions = ComposedBox(
+            mod.FONT_SIZE(9),
+            mod.END_ACROSS,
+            children=[
+                toga.Button("Adicionar", on_press=self.add_backup_dir),
+                toga.Button("Remover", on_press=self.rm_backup_dir),
+            ],
         )
 
         self.transac_to_backup_amount = widget.form.FormField(
@@ -110,7 +127,7 @@ class ConfigSection(BaseSection):
             input_widget=toga.NumberInput(
                 min=5,
                 max=60,
-                value=prefs.TransactionsPerBackup.get(),
+                value=self.env.cfg.get(TransactionsPerBackup),
                 on_change=self.upd_transactions_per_backup,
             ),
             id="transac_to_backup_input",
@@ -141,23 +158,21 @@ class ConfigSection(BaseSection):
                 )
             ],
         )
-        self.transac_to_backup_amount.input.readonly = (
-            not prefs.BackupOnTransaction.get()
+        self.transac_to_backup_amount.input.readonly = self.env.cfg.get(
+            BackupOnTransaction
         )
-        self.backup_on_transac.value = prefs.BackupOnTransaction.get()
+        self.backup_on_transac.value = self.env.cfg.get(BackupOnTransaction)
 
-        self.backup_on_close = toga.Column(
+        self.backup_on_close = ComposedBox(
+            mod.ROW,
+            mod.CENTER_ACROSS,
+            mod.MARGIN(t=25),
             children=[
-                toga.Row(
-                    style=Pack(align_items="center", margin_top=25),
-                    children=[
-                        widget.Checkbox(
-                            text="Forçar backup ao fechar",
-                            value=prefs.ForceBackupOnClose.get(),
-                            on_change=lambda w: prefs.ForceBackupOnClose.set(w.value),
-                            style=Pack(margin=(0, 0, 0, 10), font_size=10),
-                        ),
-                    ],
+                widget.Checkbox(
+                    text="Forçar backup ao fechar",
+                    value=self.env.cfg.get(ForceBackupOnClose),
+                    on_change=lambda w: self.env.cfg.set(ForceBackupOnClose, w.value),
+                    style=Pack(margin=(0, 0, 0, 10), font_size=10),
                 ),
                 toga.Label(
                     "Se desativado, isto só acontecerá se o banco de dados tiver "
@@ -210,7 +225,8 @@ class ConfigSection(BaseSection):
             children=[
                 toga.Label("Backup", style=HEADING),
                 toga.Divider(),
-                self.backup_places_list.widget,
+                self.backup_places,
+                self.backup_places_actions,
                 self.backup_on_close,
                 self.backup_on_transac,
                 self.backup_actions.widget,
@@ -230,47 +246,19 @@ class ConfigSection(BaseSection):
         self.full_contents = toga.ScrollContainer(content=self.sections)
 
     def upd_backup_on_transaction(self, widget: widget.GroupBox):
-        prefs.BackupOnTransaction.set(widget.value)
+        self.env.cfg.set(BackupOnTransaction, widget.value)
         self.transac_to_backup_amount.input.readonly = not widget.value
         widget.refresh()
 
     def upd_transactions_per_backup(self, widget: toga.NumberInput):
         value = int(widget.value)
-        prefs.TransactionsPerBackup.set(value)
-        prefs.TransactionsToBackup.set(value)
-
-    def set_default_city(self, widget: toga.TextInput):
-        """Runs upon updating the 'Valores padrão: Cidade' field, writes the
-        inserted city name to `prefs.conf`.
-        """
-        prefs.settings.default_city = widget.value
-        print(f"Default city set to {prefs.settings.default_city}")
+        self.env.cfg.set(TransactionsPerBackup, value)
+        self.env.cfg.set(TransactionsToBackup, value)
 
     def set_title_case(self, widget: toga.TextInput):
         """Runs upon losing focus, set the text field value to title case."""
         value = widget.value.title()
         widget.value = value
-
-    def set_default_state(self, widget: toga.Selection):
-        """Runs upon updating the 'Valores padrão: Estado' field, writes the
-        inserted state acronym to `prefs.conf`.
-        """
-        prefs.settings.default_state = widget.value
-        print(f"Default state set to {prefs.settings.default_state}")
-
-    def set_default_area_code(self, widget: toga.Selection):
-        """Runs upon updating the 'Valores padrão: Número de DDD padrão' field,
-        writes the selected number to `prefs.conf`.
-        """
-        prefs.settings.area_code_number = widget.value
-        print(f"Default area code set to {prefs.settings.area_code_number}")
-
-    def set_rows_per_page(self, widget: toga.NumberInput):
-        """Runs upon updating the 'Linhas por página' field, affects the number of rows
-        in any paginated data widget.
-        """
-        prefs.settings.data_tables_rows_per_page = widget.value
-        print(f"Amount of rows per page: {prefs.settings.data_tables_rows_per_page}")
 
     async def add_backup_dir(self, widget: toga.Button):
         """Prompts the user to add a new directory where the backups will be stored."""
@@ -278,37 +266,38 @@ class ConfigSection(BaseSection):
         directory = await dialog._show(widget.window)
         if not directory:
             return
-        backup.settings.add_backup_place(place=directory)
+        places = self.env.cfg.get(BackupPlaces)
+        self.env.cfg.set(BackupPlaces, places + [directory])
         print(f"Added backup place: {directory}")
 
     def rm_backup_dir(self, widget: toga.Button):
         """Removes the selected item from the 'backup places' list."""
-        selected_item = self.backup_places_list.selection
+        selected_item = self.backup_places.selection
         if not selected_item:
             return
-        idx = self.backup_places_list.data.index(selected_item)
-        backup.settings.rm_backup_place(idx=idx)
+        places = self.env.cfg.get(BackupPlaces)
+        if selected_item in places:
+            places.remove(selected_item)
+        self.env.cfg.set(BackupPlaces, places)
+        widget.refresh()
 
     async def run_backup(self, widget: toga.Button):
         """Performs a backup of the database to cashd's data dir and to the backup places."""
-        backup_places = self.backup_places_list.data
-        if len(backup_places) == 0:
-            dialog = ErrorDialog(
-                "Erro no backup de dados", "Nenhum local de backup adicionado."
-            )
-            dialog._show(window=widget.window)
         try:
+            self.env.bkp.create(force=True)
             backup.run(force=True)
-        except Exception as err:
-            dialog = ErrorDialog(
-                "Erro no backup de dados",
-                f"Erro inesperado ao realizar backup:\n{err}.",
+        except Exception:
+            dialog = StackTraceDialog(
+                title="Erro no backup de dados",
+                message="Erro inesperado ao realizar backup.",
+                content=format_exc(),
+                retry=False,
             )
             dialog._show(window=widget.window)
         else:
             dialog = InfoDialog(
                 "Sucesso no backup de dados",
-                f"Backup de dados realizado com sucesso para os locais de backup.",
+                "Backup de dados realizado com sucesso para os locais de backup.",
             )
             dialog._show(window=widget.window)
 

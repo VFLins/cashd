@@ -12,15 +12,30 @@ from toga.command import Command
 from toga.style import Pack
 from toga.style.pack import ROW
 
-from cashd_core import prefs, backup
+from cashd_core import CashdEnv
+from cashd_core.conf import ForceBackupOnClose
 from cashd import pages, const, style
+
 
 if toga.platform.backend == "toga_qt":
     from PySide6.QtCore import Qt
     from cashd.tweak import qt as tweak
 
 
+ENV = CashdEnv()
+
+
 class Cashd(toga.App):
+    def __init__(self, env: CashdEnv, *args, **kwargs):
+        """Instantiating this class will Start the Cashd app.
+
+        :param env: A cashd_core.CashEnv object.
+        :param args: Positional arguments passed to ``toga.App``.
+        :param kwargs: Keyword arguments passed to ``toga.App``.
+        """
+        self.env = env
+        super().__init__(*args, **kwargs)
+
     def startup(self):
         """Construct and show the Toga application."""
 
@@ -29,10 +44,10 @@ class Cashd(toga.App):
             self._impl.native.styleHints().setColorScheme(Qt.ColorScheme.Light)
             self._impl.native.setStyle("fusion")
 
-        self.main_section = pages.TransacSection(app=self)
-        self.stats_section = pages.StatisticsSection(app=self)
-        self.new_customer_section = pages.CreateCustomerSection(app=self)
-        self.conf_section = pages.ConfigSection(app=self)
+        self.main_section = pages.TransacSection(app=self, env=self.env)
+        self.stats_section = pages.StatisticsSection(app=self, env=self.env)
+        self.new_customer_section = pages.CreateCustomerSection(app=self, env=self.env)
+        self.conf_section = pages.ConfigSection(app=self, env=self.env)
 
         self.responsive_layout_task = self.loop.create_task(
             coro=self.main_section.responsive_layout_listener()
@@ -50,7 +65,7 @@ class Cashd(toga.App):
 
         self.main_window = toga.MainWindow(
             title=self.formal_name,
-            size=const.MAIN_WINDOW_SIZE,
+            size=(800, 640),
             resizable=True,
             on_close=self.on_close,
         )
@@ -157,7 +172,7 @@ class Cashd(toga.App):
     def about(self):
         """Overrides the default 'About' dialog, displaying a custom message."""
         content_width = 320
-        self.about_window = Window(
+        self.about_window = toga.Window(
             title="Sobre o Cashd",
             resizable=False,
             minimizable=False,
@@ -211,14 +226,16 @@ class Cashd(toga.App):
         self.about_window.show()
 
     def on_close(self, window):
-        force_backup = prefs.ForceBackupOnClose.get()
-        backup.run(force=force_backup)
+        force_backup = self.env.cfg.get(ForceBackupOnClose)
+        if force_backup:
+            self.env.bkp.create(force=True)
         print(f"Backup on close routine finished with {force_backup=}")
         return True
 
 
 def main():
     return Cashd(
+        env=ENV,
         formal_name="Cashd",
         app_id="br.com.vitorlins.cashd",
         home_page="https://vitorlins.com.br/software/cashd",

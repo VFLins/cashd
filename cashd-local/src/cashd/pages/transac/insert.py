@@ -5,7 +5,8 @@ import toga
 import sys
 import re
 
-from cashd_core import data, fmt
+from cashd_core.fmt import FmtCurrency
+from cashd_core.data import table
 from cashd import const, widget
 from cashd.style.compose import ComposedBox, mod
 
@@ -74,31 +75,31 @@ class Subsection:
     def insert_transaction(self, widget: toga.Button):
         """Register transaction data to the database."""
         customer = self.parent.SELECTED_CUSTOMER
-        amount_input = fmt.StringToCurrency(user_input=self.amount_input.value)
+        amount_input = FmtCurrency(text=self.amount_input.value)
         if not amount_input.is_valid():
             return
-        transac_data = data.tbl_transacoes(
+        transac = table.Transaction(
             IdCliente=customer.Id,
             CarimboTempo=dt.datetime.now(),
             DataTransac=self.date.input.value,
             Valor=amount_input.value,
         )
-        transac_data.write()
+        self.parent.env.transactions.add(transac)
         self.confirm_button.enabled = False
         self.amount_input.value = ""
         self.parent._upd_selected_info()
+        widget.refresh()
 
-    def update_amount_label(self, widget):
+    def update_amount_label(self, widget: toga.TextInput):
         """Updates the `SubsectionAddTransac.amount_label` to reflect the amount
         typed by the user.
         """
         customer = self.parent.SELECTED_CUSTOMER
-        setattr(widget, "value", re.sub(r"[^\d,-]", "", widget.value))
-        amount_input = fmt.StringToCurrency(user_input=widget.value)
-        self.amount_label.text = f"Valor: R$ {amount_input.display_value}"
-        if amount_input.is_valid():
+        constrained_value = re.sub(r"[^\d,-]", "", widget.value)
+        widget.value = constrained_value
+        amount_input = FmtCurrency(text=widget.value)
+        self.amount_label.text = f"Valor: R$ {amount_input.display_value or '0,00'}"
+        self.confirm_button.enabled = False
+        if amount_input.is_valid() and customer.required_fields_are_filled():
             # Enables button if a valid customer is selected
-            if customer.required_fields_are_filled():
-                self.confirm_button.enabled = True
-        else:
-            self.confirm_button.enabled = False
+            self.confirm_button.enabled = True

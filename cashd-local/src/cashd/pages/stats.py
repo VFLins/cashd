@@ -8,7 +8,8 @@ from toga.app import App
 from toga.style import Pack
 from toga.style.pack import COLUMN, ROW
 
-from cashd_core import data
+from cashd_core import CashdEnv
+from cashd_core.data import source
 from cashd import const
 from cashd.style.vars import (
     set_col_alignments,
@@ -42,8 +43,8 @@ TIME_GROUP_OPTIONS = [
 
 
 class StatisticsSection(BaseSection):
-    def __init__(self, app: App):
-        super().__init__(app)
+    def __init__(self, app: App, env: CashdEnv):
+        super().__init__(app, env)
 
         ### widgets ###
         self.visualization_selection = toga.Selection(
@@ -65,7 +66,7 @@ class StatisticsSection(BaseSection):
         """
 
         self.transaction_history_table = PaginatedTable(
-            datasource=data.LastTransactionsSource(),
+            datasource=source.LastTransactionsSource(db=self.env.db, cfg=self.env.cfg),
             style=Pack(flex=1, width=const.CONTENT_WIDTH),
             columns=["Data", "Cliente", "Valor"],
         )
@@ -75,7 +76,7 @@ class StatisticsSection(BaseSection):
         self.highest_amounts_table = PaginatedTable(
             style=Pack(flex=1, width=const.CONTENT_WIDTH),
             columns=["Cliente", "Saldo atual"],
-            datasource=data.HighestAmountsSource(),
+            datasource=source.LargestDebtorsSource(db=self.env.db, cfg=self.env.cfg),
         )
         """Table displaying customers and their respective owed amount, highest first."""
         set_col_alignments(self.highest_amounts_table.data_widget, ["l", "r"])
@@ -83,7 +84,7 @@ class StatisticsSection(BaseSection):
         self.inactive_customers_table = PaginatedTable(
             style=TABLE_OF_DATA,
             columns=["Cliente", "Última transação", "Saldo atual"],
-            datasource=data.InactiveCustomersSource(),
+            datasource=source.InactiveCustomersSource(db=self.env.db, cfg=self.env.cfg),
         )
         """Table displaying customers and their last transaction date, oldest first."""
         set_col_alignments(self.inactive_customers_table.data_widget, ["l", "l", "r"])
@@ -91,7 +92,9 @@ class StatisticsSection(BaseSection):
         self.transac_balance_table = PaginatedTable(
             style=Pack(flex=1),
             columns=["Data", "Compras", "Abatimentos", "Saldo"],
-            datasource=data.TransactionBalanceSource(),
+            datasource=source.ReceivablesBalanceSource(
+                db=self.env.db, cfg=self.env.cfg
+            ),
         )
         """Table displaying income vs outcome result by date (may be grouped),
         most recent first.
@@ -101,7 +104,9 @@ class StatisticsSection(BaseSection):
         self.aggregated_amount_table = PaginatedTable(
             style=Pack(flex=1),
             columns=["Data", "Compras", "Abatimentos", "Saldo acumulado"],
-            datasource=data.AggregatedAmountSource(),
+            datasource=source.ReceivablesAggBalanceSource(
+                db=self.env.db, cfg=self.env.cfg
+            ),
         )
         """Table displaying the accumulated income vs outcome result by date
         (may be grouped), most recent first.
