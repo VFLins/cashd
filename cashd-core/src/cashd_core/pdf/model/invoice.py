@@ -7,6 +7,7 @@ from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, T
 
 from cashd_core.conf import CompanyAddress, CompanyContact, CompanyName, ConfigRepo
 from cashd_core.data import DB, CustomerRepo
+from cashd_core.fmt import FmtCurrency
 from cashd_core.pdf.model.base import IMG_LOGO_SPACED_TRB, DocumentMeta, StyleSheet
 
 
@@ -116,8 +117,8 @@ class CustomerTransactions(_Document):
         # table body
         transac_data = [
             [
-                Paragraph(tr["data"].strftime("%d/%m/%Y"), s.L_PARA),
-                Paragraph(tr["valor"], s.R_PARA),
+                Paragraph(tr["DataTransac"].strftime("%d/%m/%Y"), s.L_PARA),
+                Paragraph(tr["FmtValor"], s.R_PARA),
             ]
             for tr in transactions
         ]
@@ -134,6 +135,7 @@ class CustomerTransactions(_Document):
         self.buffer.append(table_body)
         self.buffer.append(Spacer(1, 2 * mm))
         self.buffer.append(Paragraph("Saldo no momento da emissão", s.R_PARA))
+        balance = self.customer_repo.balance(cid)
         self.buffer.append(
-            Paragraph(f"R$ {self.customer_repo.balance(cid)}", s.R_HEADING)
+            Paragraph(f"R$ {FmtCurrency(cents=balance).display_value}", s.R_HEADING)
         )
