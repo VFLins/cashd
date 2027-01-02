@@ -1,12 +1,21 @@
 from collections.abc import Callable
-from typing import Generic, TypeVar
+from datetime import date
+from typing import Generic, TypedDict, TypeVar
 
 from sqlalchemy import Engine, delete, func, insert, select, update
 from sqlalchemy.orm import Session
 
+from cashd_core.fmt import FmtCurrency
 from .table import Customer, DecBase, Transaction
 
 TableT = TypeVar("TableT", bound=DecBase)
+
+
+class CustomerTransactionInfo(TypedDict):
+    Id: int
+    DataTransac: date
+    Valor: int
+    FmtValor: str
 
 
 class TableRepo(Generic[TableT]):
@@ -18,7 +27,8 @@ class TableRepo(Generic[TableT]):
     table: type[TableT]  # default value in subclasses
 
     def __init__(
-        self, engine: Engine,
+        self,
+        engine: Engine,
         table: type[TableT] | None = None,
         before_add: Callable[[TableT], None] | None = None,
         after_add: Callable[[TableT], None] | None = None,
@@ -113,8 +123,10 @@ class TableRepo(Generic[TableT]):
     @property
     def before_add(self) -> Callable[[TableT], None]:
         """Code run before a row is added to the table."""
+
         def no_op(obj):
             pass
+
         func = getattr(self, "_before_add", no_op)
         if func is None:
             return no_op
@@ -127,8 +139,10 @@ class TableRepo(Generic[TableT]):
     @property
     def after_add(self) -> Callable[[TableT], None]:
         """Code run after a row is added to the table."""
+
         def no_op(obj):
             pass
+
         func = getattr(self, "_after_add", no_op)
         if func is None:
             return no_op
@@ -155,7 +169,7 @@ class CustomerRepo(TableRepo[Customer]):
         with Session(self.engine) as ses:
             return ses.execute(stmt).scalar_one()
 
-    def transactions(self, customer_id: int) -> list[dict]:
+    def transactions(self, customer_id: int) -> list[CustomerTransactionInfo]:
         """Get a list of all transactions performed by this customer."""
         stmt = (
             select(Transaction.Id, Transaction.DataTransac, Transaction.Valor)
@@ -163,7 +177,10 @@ class CustomerRepo(TableRepo[Customer]):
             .order_by(Transaction.Id.desc())
         )
         with Session(self.engine) as ses:
-            return [r._asdict() for r in ses.execute(stmt)]
+            return [
+                {**r._asdict(), "FmtValor": FmtCurrency(cents=r.Valor).display_value}
+                for r in ses.execute(stmt)
+            ]
 
 
 class TransactionRepo(TableRepo[Transaction]):
