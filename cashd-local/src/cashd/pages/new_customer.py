@@ -1,17 +1,14 @@
 import toga
-from toga.style import Pack
-from toga.app import App
 
 from cashd_core import CashdEnv
 from cashd_core.data import table
-from .base import BaseSection
-from cashd import style, widget
+from toga.app import App
+
 from cashd.style.compose import ComposedBox, mod
-from cashd.style.vars import (
-    CONTEXT_BUTTON,
-    FULL_CONTENTS,
-)
+from cashd.style.vars import CONTEXT_BUTTON
 from cashd.widget.form import FormHandler
+
+from .base import BaseSection
 
 
 class CreateCustomerSection(BaseSection):
@@ -48,12 +45,12 @@ class CreateCustomerSection(BaseSection):
         )
 
     def disable_buttons(self, widget: toga.Widget):
-        self.undo_button.enabled = True
-        self.confirm_button.enabled = True
-
-    def undo_changes(self, widget: toga.Button):
         self.undo_button.enabled = False
         self.confirm_button.enabled = False
+        widget.refresh()
+
+    def undo_changes(self, widget: toga.Button):
+        self.disable_buttons(widget)
         self.update_data_widgets()
 
     def confirm_changes(self, widget: toga.Widget):
@@ -65,7 +62,7 @@ class CreateCustomerSection(BaseSection):
         except ValueError as err:
             print(err)
         self.update_data_widgets()
-        self.disable_buttons(widget=widget)
+        self.disable_buttons(widget)
 
     def change_fields(self, widget: toga.Widget):
         """App's begaviour when any field of this form recieves user interaction."""
@@ -74,6 +71,7 @@ class CreateCustomerSection(BaseSection):
         else:
             self.confirm_button.enabled = False
         self.undo_button.enabled = True
+        widget.refresh()
 
     def update_data_widgets(self):
         """Overrides inherited method, resets form to the default values."""
