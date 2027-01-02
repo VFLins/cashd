@@ -95,6 +95,11 @@ def GAP(value: int) -> Styler:
     return Styler(parent_style={"gap": value})
 
 
+def FONT_SIZE(value: int) -> Styler:
+    """Set font size on itself and it's immediate descendants."""
+    return Styler(parent_style={"font_size": value}, child_style={"font_size": value})
+
+
 # --- 3. Iterable ---
 
 
