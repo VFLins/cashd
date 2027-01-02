@@ -17,9 +17,6 @@ from cashd_core.conf import ForceBackupOnClose
 from cashd import pages, const, style, tweak
 
 
-ENV = CashdEnv()
-
-
 class Cashd(toga.App):
     def __init__(self, env: CashdEnv, *args, **kwargs):
         """Instantiating this class will Start the Cashd app.
@@ -226,9 +223,12 @@ class Cashd(toga.App):
         return True
 
 
-def main():
+def main(env: CashdEnv | None = None):
+    """Creates the app. The environment (files, database) is only created here, so
+    importing this module never touches the user's files.
+    """
     return Cashd(
-        env=ENV,
+        env=env if env is not None else CashdEnv(),
         formal_name="Cashd",
         app_id="br.com.vitorlins.cashd",
         home_page="https://vitorlins.com.br/software/cashd",
